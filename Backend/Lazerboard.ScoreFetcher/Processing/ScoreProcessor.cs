@@ -1,6 +1,7 @@
 using Lazerboard.Data.Database.Entities;
 using Microsoft.Extensions.Logging;
 using Lazerboard.Data.Database.Repositories.Interfaces;
+using Lazerboard.Data.LazerboardEntities;
 using Lazerboard.Data.OsuEntities.OsuApiEntities;
 using Lazerboard.ScoreFetcher.Calculations;
 using osu.Game.Beatmaps;
@@ -9,32 +10,6 @@ namespace Lazerboard.ScoreFetcher.Processing;
 
 public class ScoreProcessor(IScoreRepository scoreRepository, ICalculator calculator, ILogger<IScoreProcessor> logger) : IScoreProcessor
 {
-    /// <summary>
-    /// Check if a score is significant (higher than the min TotalScore and no better score set by user exists)
-    /// </summary>
-    /// <param name="score">The <see cref="APIScore"/></param>
-    /// <param name="cancellationToken">A <see cref="CancellationToken"/></param>
-    /// <returns>True if score is deemed significant, false otherwise</returns>
-    public async Task<bool> CheckIfSignificantAsync(APIScore score, CancellationToken cancellationToken)
-    {
-        var beatmapScores = await scoreRepository.GetByBeatmapIdAsync(score.BeatmapId, cancellationToken);
-        var scoresForMode = 
-            beatmapScores
-                .Where(s => s.Mode == score.Mode)
-                .OrderByDescending(s => s.TotalScore)
-                .ThenBy(s => s.Date)
-                .ToList();
-        if (scoresForMode.Count == 0) return true;
-        if (CheckIfIsPersonalBest(score, scoresForMode))
-        {
-            var lastScore = scoresForMode.Last();
-            return score.TotalScore > lastScore.TotalScore
-                   || (lastScore.TotalScore == score.TotalScore && (lastScore.Date > score.Date || lastScore.Id == score.Id)) 
-                   || scoresForMode.Count < 100;
-        }
-        return false;
-    }
-    
     /// <summary>
     /// Check if multiple scores are significant (higher than the min TotalScore and no better score set by user exists)
     /// </summary>
@@ -47,7 +22,7 @@ public class ScoreProcessor(IScoreRepository scoreRepository, ICalculator calcul
         var groupedByBeatmapId = scores.GroupBy(s => new { s.BeatmapId, s.Mode }).ToList();
         var beatmapIds = scores.Select(s => s.BeatmapId).Distinct().ToList();
         
-        var existingScores = await scoreRepository.GetByBeatmapIdsAsync(beatmapIds, cancellationToken);
+        var existingScores = await scoreRepository.GetStrippedBeatmapScoresAsync(beatmapIds, cancellationToken);
         var groupedExistingScores = existingScores.GroupBy(s => new { s.BeatmapId, s.Mode }).ToList(); 
         
         foreach (var group in groupedByBeatmapId)
@@ -91,12 +66,12 @@ public class ScoreProcessor(IScoreRepository scoreRepository, ICalculator calcul
     }
 
     /// <summary>
-    /// Check if a user's <see cref="APIScore"/> is a personal best for the range of <see cref="Score"/>'s
+    /// Check if a user's <see cref="APIScore"/> is a personal best for the range of <see cref="StrippedDownScore"/>'s
     /// </summary>
     /// <param name="score">The <see cref="APIScore"/></param>
     /// <param name="scores">The list of <see cref="Score"/>s from the database</param>
     /// <returns>True if is a personal best, false otherwise</returns>
-    public bool CheckIfIsPersonalBest(APIScore score, IList<Score> scores)
+    public bool CheckIfIsPersonalBest(APIScore score, IList<StrippedDownScore> scores)
     {
         var userScores = scores.Where(s => s.UserId == score.UserId && s.Mode == score.Mode).ToList();
         var bestUserScore = userScores.OrderByDescending(s => s.TotalScore).ThenBy(s => s.Date).FirstOrDefault();
@@ -104,22 +79,6 @@ public class ScoreProcessor(IScoreRepository scoreRepository, ICalculator calcul
         if (score.Id == bestUserScore.Id) return true;
         return score.TotalScore > bestUserScore.TotalScore ||
                 (score.TotalScore == bestUserScore.TotalScore && score.Date < bestUserScore.Date);
-    }
-    
-    /// <summary>
-    /// Check if a user's <see cref="Score"/> is a personal best for the range of <see cref="Score"/>'s
-    /// </summary>
-    /// <param name="score">The <see cref="APIScore"/></param>
-    /// <param name="scores">The list of <see cref="Score"/>s from the database</param>
-    /// <returns>True if is a personal best, false otherwise</returns>
-    public bool CheckIfIsPersonalBest(Score score, IList<Score> scores)
-    {
-        var userScores = scores.Where(s => s.UserId == score.UserId && s.Mode == score.Mode).ToList();
-        var bestUserScore = userScores.OrderByDescending(s => s.TotalScore).ThenBy(s => s.Date).FirstOrDefault();
-        if (bestUserScore == null) return true;
-        if (score.Id == bestUserScore.Id) return true;
-        return score.TotalScore > bestUserScore.TotalScore ||
-               (score.TotalScore == bestUserScore.TotalScore && score.Date < bestUserScore.Date);
     }
 
     /// <summary>

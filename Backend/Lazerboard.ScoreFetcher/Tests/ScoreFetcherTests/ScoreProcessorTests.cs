@@ -3,6 +3,7 @@ using Moq;
 using NUnit.Framework;
 using Lazerboard.Data.Database.Entities;
 using Lazerboard.Data.Database.Repositories.Interfaces;
+using Lazerboard.Data.LazerboardEntities;
 using Lazerboard.Data.OsuEntities.Enums;
 using Lazerboard.Data.OsuEntities.OsuApiEntities;
 using Lazerboard.ScoreFetcher.Calculations;
@@ -25,195 +26,6 @@ public class ScoreProcessorTests
         _calculator = new Mock<ICalculator>();
         _logger = new Mock<ILogger<IScoreProcessor>>();
         _scoreProcessor = new ScoreProcessor(_scoreRepository.Object, _calculator.Object, _logger.Object);
-    }
-
-    [Test]
-    public async Task CheckIfSignificantAsync_AllScoresBetter_ReturnsFalse()
-    {
-        // Arrange
-        var score = new APIScore
-        {
-            Id = 101,
-            BeatmapId = 1,
-            Mode = Mode.Osu,
-            TotalScore = 10000,
-            UserId = 101
-        };
-        
-        var scores = new List<Score>();
-        for (int i = 0; i < 100; i++)
-        {
-            scores.Add(new Score
-            {
-                Id = (ulong)i + 1,
-                BeatmapId = 1,
-                Mode = Mode.Osu,
-                TotalScore = 1000000 - 1000 * i,
-                UserId = i + 1
-            });
-        }
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
-        
-        // Assert
-        Assert.IsFalse(await _scoreProcessor.CheckIfSignificantAsync(score, CancellationToken.None));
-    }
-    
-    [Test]
-    public async Task CheckIfSignificantAsync_AllBetterLessThan100_ReturnsTrue()
-    {
-        // Arrange
-        var score = new APIScore
-        {
-            Id = 100,
-            BeatmapId = 1,
-            TotalScore = 10000,
-            Mode = Mode.Osu,
-            UserId = 100
-        };
-        
-        var scores = new List<Score>();
-        for (int i = 0; i < 99; i++)
-        {
-            scores.Add(new Score()
-            {
-                Id = (ulong)i + 1,
-                BeatmapId = 1,
-                TotalScore = 1000000 - 1000 * i,
-                Mode = Mode.Osu,
-                UserId = i + 1
-            });
-        }
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
-        
-        // Assert
-        Assert.IsTrue(await _scoreProcessor.CheckIfSignificantAsync(score, CancellationToken.None));
-    }
-    
-    [Test]
-    public async Task CheckIfSignificantAsync_SomeAreWorse_ReturnsTrue()
-    {
-        // Arrange
-        var score = new APIScore
-        {
-            Id = 101,
-            BeatmapId = 1,
-            TotalScore = 970000,
-            Mode = Mode.Osu,
-            UserId = 50
-        };
-        
-        var scores = new List<Score>();
-        for (int i = 0; i < 100; i++)
-        {
-            scores.Add(new Score()
-            {
-                Id = (ulong)i + 1,
-                BeatmapId = 1,
-                TotalScore = 1000 * i,
-                Mode = Mode.Osu,
-                UserId = i + 1
-            });
-        }
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
-        
-        // Assert
-        Assert.IsTrue(await _scoreProcessor.CheckIfSignificantAsync(score, CancellationToken.None));
-    }
-    
-    [Test]
-    public async Task CheckIfSignificantAsync_IsPbAndLast_ReturnsTrue()
-    {
-        // Arrange
-        var score = new APIScore
-        {
-            Id = 1,
-            BeatmapId = 1,
-            TotalScore = 1,
-            Mode = Mode.Osu,
-            UserId = 1
-        };
-        
-        var scores = new List<Score>();
-        for (int i = 0; i < 100; i++)
-        {
-            scores.Add(new Score()
-            {
-                Id = (ulong)i + 1,
-                BeatmapId = 1,
-                TotalScore = 1000 * i,
-                Mode = Mode.Osu,
-                UserId = i + 1
-            });
-        }
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
-        
-        // Assert
-        Assert.IsTrue(await _scoreProcessor.CheckIfSignificantAsync(score, CancellationToken.None));
-    }
-    
-    [Test]
-    public async Task CheckIfSignificantAsync_IsPbAndOutsideOfTop100_ReturnsFalse()
-    {
-        // Arrange
-        var score = new APIScore
-        {
-            Id = 101,
-            BeatmapId = 1,
-            TotalScore = 0,
-            Mode = Mode.Osu,
-            UserId = 1,
-            Date = new DateTime().AddMilliseconds(1000)
-        };
-        
-        var scores = new List<Score>();
-        for (int i = 0; i < 100; i++)
-        {
-            scores.Add(new Score
-            {
-                Id = (ulong)i + 1,
-                BeatmapId = 1,
-                TotalScore = 1000 * i,
-                Mode = Mode.Osu,
-                UserId = i + 1,
-                Date = new DateTime().AddMilliseconds(i)
-            });
-        }
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
-        
-        // Assert
-        Assert.IsFalse(await _scoreProcessor.CheckIfSignificantAsync(score, CancellationToken.None));
-    }
-    
-    [Test]
-    public async Task CheckIfSignificantAsync_NoScores_ReturnsTrue()
-    {
-        // Arrange
-        var score = new APIScore
-        {
-            Id = 50,
-            BeatmapId = 1,
-            TotalScore = 10000,
-            Mode = Mode.Osu,
-            UserId = 50
-        };
-        
-        var scores = new List<Score>();
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
-        
-        // Assert
-        Assert.IsTrue(await _scoreProcessor.CheckIfSignificantAsync(score, CancellationToken.None));
     }
     
     [Test]
@@ -248,10 +60,10 @@ public class ScoreProcessorTests
             }
         };
         
-        var scores = new List<Score>();
+        var scores = new List<StrippedDownScore>();
         for (int i = 0; i < 100; i++)
         {
-            scores.Add(new Score
+            scores.Add(new StrippedDownScore
             {
                 Id = (ulong)i + 1,
                 BeatmapId = 1,
@@ -261,7 +73,7 @@ public class ScoreProcessorTests
             });
         }
 
-        _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
+        _scoreRepository.Setup(r => r.GetStrippedBeatmapScoresAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(scores);
         
         // Act
@@ -309,7 +121,7 @@ public class ScoreProcessorTests
             }
         };
 
-        var scoreDtos = score.Select(s => new Score
+        var scoreDtos = score.Select(s => new StrippedDownScore
         {
             Id = s.Id,
             BeatmapId = s.BeatmapId,
@@ -318,10 +130,10 @@ public class ScoreProcessorTests
             UserId = s.UserId,
         }).ToList();
         
-        var scores = new List<Score>();
+        var scores = new List<StrippedDownScore>();
         for (int i = 0; i < 100; i++)
         {
-            scores.Add(new Score
+            scores.Add(new StrippedDownScore
             {
                 Id = (ulong)i + 1,
                 BeatmapId = 1,
@@ -332,7 +144,7 @@ public class ScoreProcessorTests
         }
         scores.AddRange(scoreDtos);
 
-        _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
+        _scoreRepository.Setup(r => r.GetStrippedBeatmapScoresAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(scores);
         
         // Act
@@ -380,9 +192,9 @@ public class ScoreProcessorTests
             }
         };
         
-        var scores = new List<Score>();
+        var scores = new List<StrippedDownScore>();
 
-        _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
+        _scoreRepository.Setup(r => r.GetStrippedBeatmapScoresAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(scores);
         
         // Act
@@ -412,10 +224,10 @@ public class ScoreProcessorTests
             UserId = 50
         };
         
-        var scores = new List<Score>();
+        var scores = new List<StrippedDownScore>();
         for (int i = 0; i < 49; i++)
         {
-            scores.Add(new Score()
+            scores.Add(new StrippedDownScore
             {
                 Id = (ulong)i + 1,
                 BeatmapId = 1,
@@ -423,9 +235,6 @@ public class ScoreProcessorTests
                 UserId = i + 1
             });
         }
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
         
         // Assert
         Assert.IsTrue(_scoreProcessor.CheckIfIsPersonalBest(score, scores));
@@ -444,10 +253,10 @@ public class ScoreProcessorTests
             UserId = 1
         };
         
-        var scores = new List<Score>();
+        var scores = new List<StrippedDownScore>();
         for (int i = 0; i < 50; i++)
         {
-            scores.Add(new Score()
+            scores.Add(new StrippedDownScore
             {
                 Id = (ulong)i + 1,
                 BeatmapId = 1,
@@ -456,9 +265,6 @@ public class ScoreProcessorTests
                 UserId = i + 1
             });
         }
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
         
         // Assert
         Assert.IsTrue(_scoreProcessor.CheckIfIsPersonalBest(score, scores));
@@ -477,10 +283,10 @@ public class ScoreProcessorTests
             UserId = 1
         };
         
-        var scores = new List<Score>();
+        var scores = new List<StrippedDownScore>();
         for (int i = 0; i < 50; i++)
         {
-            scores.Add(new Score()
+            scores.Add(new StrippedDownScore
             {
                 Id = (ulong)i + 1,
                 BeatmapId = 1,
@@ -489,9 +295,6 @@ public class ScoreProcessorTests
                 UserId = i + 1
             });
         }
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
         
         // Assert
         Assert.IsFalse(_scoreProcessor.CheckIfIsPersonalBest(score, scores));
@@ -510,7 +313,7 @@ public class ScoreProcessorTests
             UserId = 50
         };
 
-        var scoreDto = new Score
+        var scoreDto = new StrippedDownScore
         {
             Id = score.Id,
             BeatmapId = score.BeatmapId,
@@ -519,10 +322,10 @@ public class ScoreProcessorTests
             UserId = score.UserId
         };
         
-        var scores = new List<Score>();
+        var scores = new List<StrippedDownScore>();
         for (int i = 0; i < 49; i++)
         {
-            scores.Add(new Score()
+            scores.Add(new StrippedDownScore
             {
                 Id = (ulong)i + 1,
                 BeatmapId = 1,
@@ -533,9 +336,6 @@ public class ScoreProcessorTests
         }
         
         scores.Add(scoreDto);
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
         
         // Assert
         Assert.IsTrue(_scoreProcessor.CheckIfIsPersonalBest(score, scores));
@@ -554,7 +354,7 @@ public class ScoreProcessorTests
             UserId = 2
         };
 
-        var scoreDto = new Score
+        var scoreDto = new StrippedDownScore
         {
             Id = score.Id,
             BeatmapId = score.BeatmapId,
@@ -563,10 +363,10 @@ public class ScoreProcessorTests
             UserId = score.UserId
         };
         
-        var scores = new List<Score>();
+        var scores = new List<StrippedDownScore>();
         for (int i = 0; i < 49; i++)
         {
-            scores.Add(new Score()
+            scores.Add(new StrippedDownScore
             {
                 Id = (ulong)i + 1,
                 BeatmapId = 1,
@@ -577,9 +377,6 @@ public class ScoreProcessorTests
         }
         
         scores.Add(scoreDto);
-
-        _scoreRepository.Setup(r => r.GetByBeatmapIdAsync(It.IsAny<int>(), CancellationToken.None))
-            .ReturnsAsync(scores);
         
         // Assert
         Assert.IsTrue(_scoreProcessor.CheckIfIsPersonalBest(score, scores));

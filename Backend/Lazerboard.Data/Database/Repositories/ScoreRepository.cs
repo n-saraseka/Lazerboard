@@ -90,9 +90,10 @@ public class ScoreRepository(ScoreDataContext db) : BaseRepository<Score, ulong>
             .OrderBy(id => id)
             .ToListAsync(ct);
 
-    public Task<int> GetScoresCountAsync(CancellationToken cancellationToken = default) => 
-        db
-            .Database
-            .SqlQueryRaw<int>("SELECT reltuples::bigint AS \"Value\" FROM pg_class WHERE relname = 'scores'")
-            .FirstOrDefaultAsync(cancellationToken);
+    public Task<int> GetTodaysScoresCountAsync(CancellationToken cancellationToken = default) {
+        var today = DateTime.UtcNow.Date;
+        return Set
+                .Where(s => s.Date >= today)
+                .CountAsync(cancellationToken);
+    }
 }

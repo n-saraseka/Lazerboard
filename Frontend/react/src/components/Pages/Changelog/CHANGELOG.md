@@ -1,3 +1,11 @@
+## Nov 29, 2026
+
+### Web
+
+#### Changed
+
+- Replaced overall scores count in footer with today's score count.
+
 ## Nov 28, 2026
 
 ### Web

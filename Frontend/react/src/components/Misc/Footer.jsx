@@ -8,13 +8,12 @@ function Footer({countsData}) {
                 <span>Made by <a href="https://osu.ppy.sh/users/8706541"><strong>SomeMelGuy</strong></a></span>
             </div>
             <ul className="footer-links">
-                <li>
-                    {data === ""
-                        ? "Counts data not available" 
-                        : (<>
-                            <span>Storing <strong>{data.scoresCount}</strong> scores set by <strong>{data.usersCount}</strong> users (<strong>{data.registeredUsersCount}</strong> registered)</span>
-                        </>) }
-                </li>
+                {data === ""
+                    ? <li>Counts data not available</li>
+                    : <>
+                        <li><strong>{data.scoresCount}</strong> {data.scoresCount === 1 ? "score" : "scores"} set today</li>
+                        <li><strong>{data.registeredUsersCount}</strong> registered {data.registeredUsersCount === 1 ? "user" : "users"}</li>
+                    </>}
                 <li className="db-state">
                     <DatabaseState/>
                 </li>

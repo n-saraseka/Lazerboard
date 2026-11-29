@@ -18,5 +18,5 @@ public interface IScoreRepository : IRepository<Score, ulong>
     IQueryable<int> GetUserIdsFromScoresAfterDate(DateTime startTime, DateTime endTime);
     Task<DateTime> GetLatestScoreDateAsync(CancellationToken cancellationToken = default);
     Task<List<int>> GetBeatmapsIdsWithScoresAsync(IList<int> ids, CancellationToken ct = default);
-    Task<int> GetScoresCountAsync(CancellationToken cancellationToken = default);
+    Task<int> GetTodaysScoresCountAsync(CancellationToken cancellationToken = default);
 }

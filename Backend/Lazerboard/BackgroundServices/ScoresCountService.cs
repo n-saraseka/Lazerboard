@@ -34,7 +34,7 @@ public class CountService : BackgroundService
                 var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
                 var scoreCacheRepository = scope.ServiceProvider.GetRequiredService<IScoreCacheRepository>();
 
-                var scoresCount = await scoreRepository.GetScoresCountAsync(stoppingToken);
+                var scoresCount = await scoreRepository.GetTodaysScoresCountAsync(stoppingToken);
                 
                 var usersCount = await userRepository.GetAll().Select(u => u.Id).CountAsync(stoppingToken);
                 var registeredUsersCount = await userRepository.GetAll()
@@ -45,7 +45,6 @@ public class CountService : BackgroundService
                 var countsData = new CountsData
                 {
                     ScoresCount = scoresCount,
-                    UsersCount = usersCount,
                     RegisteredUsersCount = registeredUsersCount
                 };
                 _logger.Log(LogLevel.Information, "Counts data: {@countsData}", countsData);

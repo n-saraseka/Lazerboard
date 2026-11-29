@@ -89,4 +89,10 @@ public class ScoreRepository(ScoreDataContext db) : BaseRepository<Score, ulong>
             .Distinct()
             .OrderBy(id => id)
             .ToListAsync(ct);
+
+    public Task<int> GetScoresCountAsync(CancellationToken cancellationToken = default) => 
+        db
+            .Database
+            .SqlQueryRaw<int>("SELECT reltuples::bigint AS \"Value\" FROM pg_class WHERE relname = 'scores'")
+            .FirstOrDefaultAsync(cancellationToken);
 }

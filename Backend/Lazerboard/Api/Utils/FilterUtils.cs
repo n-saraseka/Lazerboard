@@ -63,12 +63,20 @@ public static class FilterUtils
         if (command.Modes != null && !(command.Modes.Length == 4 && command.Modes.Distinct().Count() == command.Modes.Length))
         {
             var modes = command.Modes.Distinct().ToList();
-            query = query.Where(s => modes.Contains(s.Mode));
+            query = modes.Count == 1 ? query.Where(s => s.Mode == modes[0]) : query.Where(s => modes.Contains(s.Mode));
         }
         
-        if (command.ExcludeConverts != null)
+        if (command.ExcludeConverts.HasValue && command.ExcludeConverts.Value)
         {
-            query = command.ExcludeConverts.Value ? query.Where(s => s.IsConvert == false) : query;
+            if (command.Modes != null)
+            {
+                var modes = command.Modes.Distinct().ToList();
+                query = modes is [Mode.Osu] ? query : query.Where(s => s.IsConvert == false);
+            }
+            else
+            {
+                query = query.Where(s => s.IsConvert == false);
+            }
         }
 
         if (command.LenientMode != null)

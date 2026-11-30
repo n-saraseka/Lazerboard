@@ -1,3 +1,13 @@
+## Nov 30, 2026
+
+### Web
+
+#### Changed
+
+- Replaced average pace calculation in profile stats 
+that basically just divided the scores count by days elapsed since first month
+with an average of all monthly paces.
+
 ## Nov 29, 2026
 
 ### Web

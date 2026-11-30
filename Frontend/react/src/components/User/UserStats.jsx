@@ -78,20 +78,22 @@ function UserStats({data}) {
             historyLabels.push(historyLabels[0]);
             historyData.push(historyData[0]);
         }
-        const firstMonth = historyData.length === 0 ? {} : data.history[0].month;
-        const lastMonth = historyData.length === 0 ? {} : data.history[data.history.length - 1].month;
-        pace = data.history.length === 0
-            ? 0
-            : historyData[data.history.length - 1] / Math.max(daysElapsedSinceDateTime(firstMonth), 1)
-        paceLastMonth = historyData.length === 0
-            ? 0
-            : data.history.length === 1 
-                ? historyData[historyData.length - 1]
-                / Math.min(Math.max(daysElapsedSinceDateTime(lastMonth), 1), 30) 
-                : (historyData[historyData.length - 1] - historyData[historyData.length - 2]) 
-                / Math.min(Math.max(daysElapsedSinceDateTime(lastMonth), 1), 30);
+        let paces = [];
+        let countLastMonth = 0;
+        data.history.forEach((monthlyData) => {
+            paces.push(
+                (monthlyData.monthlyCount - countLastMonth)
+                / Math.min(Math.max(daysElapsedSinceDateTime(monthlyData.month), 1), 30)
+            );
+            countLastMonth = monthlyData.monthlyCount;
+        });
+        pace = 0;
+        paces.forEach((paceItem) => {
+            pace += paceItem;
+        });
+        pace = pace === 0 ? 0 : pace / paces.length;
         pace = pace.toFixed(2);
-        paceLastMonth = paceLastMonth.toFixed(2);
+        paceLastMonth = pace === 0 ? 0 : paces[paces.length - 1].toFixed(2);
         history = {
             labels: historyLabels,
             datasets: [{

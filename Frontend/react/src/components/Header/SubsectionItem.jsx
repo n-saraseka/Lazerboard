@@ -5,11 +5,6 @@ function SubsectionItem({item, currentPage}) {
     const subSectionActive = item.subItems === undefined 
         ? currentPage === item.techTitle 
         : item.subItems.some(i => i.techTitle === currentPage);
-    console.log(item.subItems)
-    if (item.subItems !== undefined) {
-        console.log(item.subItems.some(i => i.techTitle === currentPage));
-    }
-    
     
     return (
         <>

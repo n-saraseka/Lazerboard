@@ -1,0 +1,11 @@
+﻿@model Lazerboard.ViewModels.ScoreRankingViewModel
+
+@{
+    ViewBag.Title = "Monthly ranking";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/styles/styles-ranking.css" asp-append-version="true">
+}
+
+<div class="react-app" data-page="monthlyranking" data-count='@ViewData["ScoresCount"]' data-props='@Json.Serialize(Model)'></div>

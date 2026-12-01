@@ -9,7 +9,7 @@ import {debounce} from "../../utils/server-things.js";
 import {PreferencesContext} from "../Preferences/PreferencesContext.jsx";
 import TimedOut from "../Misc/TimedOut.jsx";
 
-function ScoreRankingPage({countries}) {
+function ManiaRankingPage({countries}) {
     const { preferences, setPreferences } = useContext(PreferencesContext);
     const globalPreferences = useMemo(() => preferences.globalPreferences ?? {
         modes: Array(4).fill(0).map((m, i) => {
@@ -140,4 +140,4 @@ function ScoreRankingPage({countries}) {
     </>)
 }
 
-export default ScoreRankingPage;
+export default ManiaRankingPage;

@@ -30,4 +30,52 @@ public class ScoreRankingController(ICountryRepository countryRepository) : Cont
         
         return View(viewModel);
     }
+    
+    public async Task<IActionResult> WeeklyRanking(CancellationToken cancellationToken = default)
+    {
+        var countries = await countryRepository.GetAll().OrderBy(c => c.Name).ToListAsync(cancellationToken);
+
+        var viewModel = new ScoreRankingViewModel
+        {
+            Countries = countries
+        };
+        
+        return View(viewModel);
+    }
+    
+    public async Task<IActionResult> MonthlyRanking(CancellationToken cancellationToken = default)
+    {
+        var countries = await countryRepository.GetAll().OrderBy(c => c.Name).ToListAsync(cancellationToken);
+
+        var viewModel = new ScoreRankingViewModel
+        {
+            Countries = countries
+        };
+        
+        return View(viewModel);
+    }
+    
+    public async Task<IActionResult> WeeklyMillionsRanking(CancellationToken cancellationToken = default)
+    {
+        var countries = await countryRepository.GetAll().OrderBy(c => c.Name).ToListAsync(cancellationToken);
+
+        var viewModel = new ScoreRankingViewModel
+        {
+            Countries = countries
+        };
+        
+        return View(viewModel);
+    }
+    
+    public async Task<IActionResult> MonthlyMillionsRanking(CancellationToken cancellationToken = default)
+    {
+        var countries = await countryRepository.GetAll().OrderBy(c => c.Name).ToListAsync(cancellationToken);
+
+        var viewModel = new ScoreRankingViewModel
+        {
+            Countries = countries
+        };
+        
+        return View(viewModel);
+    }
 }

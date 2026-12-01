@@ -65,14 +65,44 @@ function Header({currentPage}) {
                         sectionTitle="User ranking"
                         subItems={[
                             {
-                                techTitle: "userranking",
-                                url: "/scoreranking",
-                                title: "Global"
+                                title: "Global",
+                                subItems: [
+                                    {
+                                        techTitle: "userranking",
+                                        url: "/scoreranking",
+                                        title: "Overall"
+                                    },
+                                    {
+                                        techTitle: "weeklyranking",
+                                        url: "/weeklyranking",
+                                        title: "This week"
+                                    },
+                                    {
+                                        techTitle: "monthlyranking",
+                                        url: "/monthlyranking",
+                                        title: "This month"
+                                    }
+                                    ]
                             },
                             {
-                                techTitle: "millionsranking",
-                                url: "/millionsranking",
-                                title: "Mania millions"
+                                title: "Mania millions",
+                                subItems: [
+                                    {
+                                        techTitle: "millionsranking",
+                                        url: "/millionsranking",
+                                        title: "Overall"
+                                    },
+                                    {
+                                        techTitle: "weeklyrankingmillions",
+                                        url: "/weeklymillions",
+                                        title: "This week"
+                                    },
+                                    {
+                                        techTitle: "monthlyrankingmillions",
+                                        url: "/monthlymillions",
+                                        title: "This month"
+                                    }
+                                ]
                             },
                         ]}/>
                 </li>

@@ -65,7 +65,9 @@ public class RankingController(IScoreRepository scoreRepository,
         var commandHash = ResponseCachingUtils.GetScoreCommandHashForCache(clampedCommand);
         query = FilterUtils.FilterScoreQuery(query, clampedCommand);
         
-        return Ok(await GetRankingsFromQueryAsync(query, rankingAmount, rankingPage, commandHash, false, ct));
+        var scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, rankingAmount, rankingPage);
+        var scoresResponseString = $"userranking-{scoresQueryString}";
+        return Ok(await GetRankingsFromQueryAsync(query, rankingAmount, rankingPage, scoresResponseString, ct));
     }
     
     /// <summary>
@@ -107,32 +109,197 @@ public class RankingController(IScoreRepository scoreRepository,
         var clampedCommand = FilterUtils.GetCommandWithClampedRanges(filteredCommand);
         var commandHash = ResponseCachingUtils.GetScoreCommandHashForCache(clampedCommand);
         query = FilterUtils.FilterScoreQuery(query, clampedCommand);
-        return Ok(await GetRankingsFromQueryAsync(query, rankingAmount, rankingPage, commandHash, true, cancellationToken));
+        
+        var scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, rankingAmount, rankingPage);
+        var scoresResponseString = $"maniamillionsranking-{scoresQueryString}";
+        return Ok(await GetRankingsFromQueryAsync(query, rankingAmount, rankingPage, scoresResponseString, cancellationToken));
     }
+    
+    /// <summary>
+    /// Get user ranking by scores count set within this week
+    /// </summary>
+    /// <param name="command">The <see cref="ScoreQueryCommand"/></param>
+    /// <param name="page">Page (defaults to 1)</param>
+    /// <param name="amount">Amount of <see cref="UserRanking"/>s to return</param>
+    /// <param name="ct">A <see cref="CancellationToken"/></param>
+    /// <returns>A <see cref="UserRankingResponse"/></returns>
+    /// <remarks>These rankings reset every Monday.</remarks>
+    [HttpPost("weekly")]
+    [AllowAnonymous]
+    public async Task<ActionResult<UserRankingResponse>> GetWeeklyRankingAsync([FromBody] ScoreQueryCommand command,
+        [FromQuery] int? page,
+        [FromQuery] int? amount,
+        CancellationToken ct = default)
+    {
+        var rankingPage = page ?? 1;
+        var rankingAmount = amount ?? 10;
+        
+        if (rankingAmount > 50 || rankingAmount < 1) return BadRequest($"{nameof(rankingAmount)} must be between 1 and 50");
+
+        var today = DateTime.Today;
+        var dow = GetDayOfWeek(today);
+        var startDate = DateOnly.FromDateTime(today.Subtract(TimeSpan.FromDays(dow)));
+        
+        var query = scoreRepository.GetAll();
+        var filteredCommand = new ScoreQueryCommand
+        {
+            Modes = command.Modes,
+            RankRange = command.RankRange,
+            ExcludeConverts = command.ExcludeConverts,
+            DateRange = [startDate, null],
+            CountryCode = command.CountryCode
+        };
+        
+        var clampedCommand = FilterUtils.GetCommandWithClampedRanges(filteredCommand);
+        var commandHash = ResponseCachingUtils.GetScoreCommandHashForCache(clampedCommand);
+        query = FilterUtils.FilterScoreQuery(query, clampedCommand);
+        
+        var scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, rankingAmount, rankingPage);
+        var scoresResponseString = $"weeklyranking-{scoresQueryString}";
+        return Ok(await GetRankingsFromQueryAsync(query, rankingAmount, rankingPage, scoresResponseString, ct));
+    }
+    
+    /// <summary>
+    /// Get user ranking by scores count set within this month
+    /// </summary>
+    /// <param name="command">The <see cref="ScoreQueryCommand"/></param>
+    /// <param name="page">Page (defaults to 1)</param>
+    /// <param name="amount">Amount of <see cref="UserRanking"/>s to return</param>
+    /// <param name="ct">A <see cref="CancellationToken"/></param>
+    /// <returns>A <see cref="UserRankingResponse"/></returns>
+    /// /// <remarks>These rankings reset on the first of every month.</remarks>
+    [HttpPost("monthly")]
+    [AllowAnonymous]
+    public async Task<ActionResult<UserRankingResponse>> GetMonthlyRankingAsync([FromBody] ScoreQueryCommand command,
+        [FromQuery] int? page,
+        [FromQuery] int? amount,
+        CancellationToken ct = default)
+    {
+        var rankingPage = page ?? 1;
+        var rankingAmount = amount ?? 10;
+        
+        if (rankingAmount > 50 || rankingAmount < 1) return BadRequest($"{nameof(rankingAmount)} must be between 1 and 50");
+
+        var today = DateTime.Today;
+        var startDate = DateOnly.FromDateTime(today.Subtract(TimeSpan.FromDays(today.Day - 1)));
+        
+        var query = scoreRepository.GetAll();
+        var filteredCommand = new ScoreQueryCommand
+        {
+            Modes = command.Modes,
+            RankRange = command.RankRange,
+            ExcludeConverts = command.ExcludeConverts,
+            DateRange = [startDate, null],
+            CountryCode = command.CountryCode
+        };
+        
+        var clampedCommand = FilterUtils.GetCommandWithClampedRanges(filteredCommand);
+        var commandHash = ResponseCachingUtils.GetScoreCommandHashForCache(clampedCommand);
+        query = FilterUtils.FilterScoreQuery(query, clampedCommand);
+        
+        var scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, rankingAmount, rankingPage);
+        var scoresResponseString = $"monthlyranking-{scoresQueryString}";
+        return Ok(await GetRankingsFromQueryAsync(query, rankingAmount, rankingPage, scoresResponseString, ct));
+    }
+    
+    /// <summary>
+    /// Get user ranking by osu!mania 1 million scores count set within this week
+    /// </summary>
+    /// <param name="command">The <see cref="ScoreQueryCommand"/></param>
+    /// <param name="page">Page (defaults to 1)</param>
+    /// <param name="amount">Amount of <see cref="UserRanking"/>s to return</param>
+    /// <param name="ct">A <see cref="CancellationToken"/></param>
+    /// <returns>A <see cref="UserRankingResponse"/></returns>
+    /// <remarks>These rankings reset every Monday.</remarks>
+    [HttpPost("weeklymillions")]
+    [AllowAnonymous]
+    public async Task<ActionResult<UserRankingResponse>> GetWeeklyMillionsRankingAsync([FromBody] ScoreQueryCommand command,
+        [FromQuery] int? page,
+        [FromQuery] int? amount,
+        CancellationToken ct = default)
+    {
+        var rankingPage = page ?? 1;
+        var rankingAmount = amount ?? 10;
+        
+        if (rankingAmount > 50 || rankingAmount < 1) return BadRequest($"{nameof(rankingAmount)} must be between 1 and 50");
+
+        var today = DateTime.Today;
+        var dow = GetDayOfWeek(today);
+        var startDate = DateOnly.FromDateTime(today.Subtract(TimeSpan.FromDays(dow)));
+        
+        var query = scoreRepository.GetAll().Where(s => s.TotalScore == 1000000 && s.Mode == Mode.Mania);
+        var filteredCommand = new ScoreQueryCommand
+        {
+            DateRange = [startDate, null],
+            CountryCode = command.CountryCode,
+            ExcludeConverts = command.ExcludeConverts
+        };
+        
+        var clampedCommand = FilterUtils.GetCommandWithClampedRanges(filteredCommand);
+        var commandHash = ResponseCachingUtils.GetScoreCommandHashForCache(clampedCommand);
+        query = FilterUtils.FilterScoreQuery(query, clampedCommand);
+        
+        var scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, rankingAmount, rankingPage);
+        var scoresResponseString = $"weeklyranking-{scoresQueryString}";
+        return Ok(await GetRankingsFromQueryAsync(query, rankingAmount, rankingPage, scoresResponseString, ct));
+    }
+    
+    /// <summary>
+    /// Get user ranking by osu!mania 1 million scores count set within this month
+    /// </summary>
+    /// <param name="command">The <see cref="ScoreQueryCommand"/></param>
+    /// <param name="page">Page (defaults to 1)</param>
+    /// <param name="amount">Amount of <see cref="UserRanking"/>s to return</param>
+    /// <param name="ct">A <see cref="CancellationToken"/></param>
+    /// <returns>A <see cref="UserRankingResponse"/></returns>
+    /// /// <remarks>These rankings reset on the first of every month.</remarks>
+    [HttpPost("monthlymillions")]
+    [AllowAnonymous]
+    public async Task<ActionResult<UserRankingResponse>> GetMonthlyMillionsRankingAsync([FromBody] ScoreQueryCommand command,
+        [FromQuery] int? page,
+        [FromQuery] int? amount,
+        CancellationToken ct = default)
+    {
+        var rankingPage = page ?? 1;
+        var rankingAmount = amount ?? 10;
+        
+        if (rankingAmount > 50 || rankingAmount < 1) return BadRequest($"{nameof(rankingAmount)} must be between 1 and 50");
+
+        var today = DateTime.Today;
+        var startDate = DateOnly.FromDateTime(today.Subtract(TimeSpan.FromDays(today.Day - 1)));
+        
+        var query = scoreRepository.GetAll().Where(s => s.TotalScore == 1000000 && s.Mode == Mode.Mania);
+        var filteredCommand = new ScoreQueryCommand
+        {
+            DateRange = [startDate, null],
+            CountryCode = command.CountryCode,
+            ExcludeConverts = command.ExcludeConverts
+        };
+        
+        var clampedCommand = FilterUtils.GetCommandWithClampedRanges(filteredCommand);
+        var commandHash = ResponseCachingUtils.GetScoreCommandHashForCache(clampedCommand);
+        query = FilterUtils.FilterScoreQuery(query, clampedCommand);
+        
+        var scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, rankingAmount, rankingPage);
+        var scoresResponseString = $"monthlyranking-{scoresQueryString}";
+        return Ok(await GetRankingsFromQueryAsync(query, rankingAmount, rankingPage, scoresResponseString, ct));
+    }
+
+    private int GetDayOfWeek(DateTime date) => date.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)date.DayOfWeek - 1;
 
     private async Task<UserRankingResponse?> GetRankingsFromQueryAsync(IQueryable<Score> query, 
         int rankingAmount,
         int rankingPage,
-        string commandHash,
-        bool isManiaMillions,
+        string cacheString,
         CancellationToken cancellationToken = default)
     {
-        var scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, rankingAmount, rankingPage);
-        var scoresResponseString = isManiaMillions
-            ? $"maniamillionsranking-{scoresQueryString}" 
-            : $"userranking-{scoresQueryString}";
-        var rankingResponseCache = await scoreCacheRepository.GetSerializedResponseAsync(scoresResponseString);
+        var rankingResponseCache = await scoreCacheRepository.GetSerializedResponseAsync(cacheString);
 
         if (rankingResponseCache != null)
         {
             var cachedResponse = ResponseCachingUtils.GetDeserializedUserRankingResponse(rankingResponseCache);
             return cachedResponse;
         }
-        
-        scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, rankingAmount, rankingPage);
-        scoresResponseString = isManiaMillions
-            ? $"maniamillionsranking-{scoresQueryString}" 
-            : $"userranking-{scoresQueryString}";
 
         var group = await query
             .GroupBy(s => s.UserId)
@@ -167,7 +334,7 @@ public class RankingController(IScoreRepository scoreRepository,
         };
         
         var serializedString = ResponseCachingUtils.GetSerializedUserRankingResponse(response);
-        await scoreCacheRepository.SetSerializedResponseAsync(scoresResponseString, serializedString, _rankingTtl);
+        await scoreCacheRepository.SetSerializedResponseAsync(cacheString, serializedString, _rankingTtl);
 
         return response;
     }

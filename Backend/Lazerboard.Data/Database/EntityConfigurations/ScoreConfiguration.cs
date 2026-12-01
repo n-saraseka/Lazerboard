@@ -36,6 +36,11 @@ public class ScoreConfiguration : IEntityTypeConfiguration<Score>
             .HasIndex(s => new { s.Rank, s.UserId, s.Mode, s.IsConvert });
         builder
             .HasIndex(s => new { s.Mode, s.UserId, s.IsConvert });
+        // Periodic ranking indexes
+        builder
+            .HasIndex(s => new { s.Date, s.UserId, s.IsConvert });
+        builder
+            .HasIndex(s => new { s.Date, s.Mode, s.UserId, s.IsConvert });
         builder.ComplexProperty(s => s.Statistics, stats => stats.ToJson());
     }
 }

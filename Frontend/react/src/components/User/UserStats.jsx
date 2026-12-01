@@ -91,9 +91,9 @@ function UserStats({data}) {
         paces.forEach((paceItem) => {
             pace += paceItem;
         });
-        pace = pace === 0 ? 0 : pace / paces.length;
+        pace = data.history.length === 0 ? 0 : pace / paces.length;
         pace = pace.toFixed(2);
-        paceLastMonth = pace === 0 ? 0 : paces[paces.length - 1].toFixed(2);
+        paceLastMonth = data.history.length === 0 ? 0 : paces[paces.length - 1].toFixed(2);
         history = {
             labels: historyLabels,
             datasets: [{

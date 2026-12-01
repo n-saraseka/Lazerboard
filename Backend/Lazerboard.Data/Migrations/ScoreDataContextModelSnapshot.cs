@@ -391,6 +391,9 @@ namespace OsuScoreStats.Migrations
                     b.HasIndex("Date", "Mode", "IsConvert")
                         .HasDatabaseName("ix_scores_date_mode_is_convert");
 
+                    b.HasIndex("Date", "UserId", "IsConvert")
+                        .HasDatabaseName("ix_scores_date_user_id_is_convert");
+
                     b.HasIndex("Mode", "UserId", "IsConvert")
                         .HasDatabaseName("ix_scores_mode_user_id_is_convert");
 
@@ -399,6 +402,9 @@ namespace OsuScoreStats.Migrations
 
                     b.HasIndex("BeatmapId", "UserId", "Mode", "IsConvert")
                         .HasDatabaseName("ix_scores_beatmap_id_user_id_mode_is_convert");
+
+                    b.HasIndex("Date", "Mode", "UserId", "IsConvert")
+                        .HasDatabaseName("ix_scores_date_mode_user_id_is_convert");
 
                     b.HasIndex("PP", "UserId", "Mode", "IsConvert")
                         .HasDatabaseName("ix_scores_pp_user_id_mode_is_convert");

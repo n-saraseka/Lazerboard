@@ -16,7 +16,7 @@ public class RankingController(IScoreRepository scoreRepository,
     IUserRepository userRepository, 
     IScoreCacheRepository scoreCacheRepository) : ControllerBase
 {
-    private readonly TimeSpan _rankingTtl = TimeSpan.FromMinutes(30);
+    private readonly TimeSpan _rankingTtl = TimeSpan.FromMinutes(15);
     private readonly BeatmapStatus[] _eligibleStatuses =
         [BeatmapStatus.Ranked, BeatmapStatus.Approved, BeatmapStatus.Loved];
     

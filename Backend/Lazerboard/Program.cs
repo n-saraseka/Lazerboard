@@ -327,6 +327,7 @@ app.UseExceptionHandler("/500");
 app.UseDefaultFiles();
 app.UseHttpsRedirection();
 
+#region Controller routes
 app.MapControllerRoute(
     name: "about",
     pattern: "/about",
@@ -368,9 +369,31 @@ app.MapControllerRoute(
     defaults: new { controller = "ScoreRanking", action = "MillionsRanking"});
 
 app.MapControllerRoute(
+    name: "weeklyranking",
+    pattern: "weeklyranking",
+    defaults: new { controller = "ScoreRanking", action = "WeeklyRanking"});
+
+app.MapControllerRoute(
+    name: "monthlyranking",
+    pattern: "monthlyranking",
+    defaults: new { controller = "ScoreRanking", action = "MonthlyRanking"});
+
+app.MapControllerRoute(
+    name: "weeklymillions",
+    pattern: "weeklymillions",
+    defaults: new { controller = "ScoreRanking", action = "WeeklyMillionsRanking"});
+
+app.MapControllerRoute(
+    name: "monthlymillions",
+    pattern: "monthlymillions",
+    defaults: new { controller = "ScoreRanking", action = "MonthlyMillionsRanking"});
+
+app.MapControllerRoute(
     name: "changelog",
     pattern: "changelog",
     defaults: new { controller = "General", action = "Changelog" });
+
+#endregion
 
 app.MapControllers();
 

@@ -1,3 +1,11 @@
+## Dec 1, 2026
+
+### Web
+
+#### Added
+
+- Implemented monthly and weekly user rankings, millions included. 
+
 ## Nov 30, 2026
 
 ### Web

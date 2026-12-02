@@ -229,6 +229,26 @@ namespace OsuScoreStats.Migrations
                     b.ToTable("countries", (string)null);
                 });
 
+            modelBuilder.Entity("Lazerboard.Data.Database.Entities.Mod", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Acronym")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("acronym");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mod");
+
+                    b.ToTable("mod", (string)null);
+                });
+
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.RemovedBeatmapset", b =>
                 {
                     b.Property<int>("Id")
@@ -694,6 +714,25 @@ namespace OsuScoreStats.Migrations
                     b.ToTable("user_scan_logs", (string)null);
                 });
 
+            modelBuilder.Entity("ModScore", b =>
+                {
+                    b.Property<int>("ModsId")
+                        .HasColumnType("integer")
+                        .HasColumnName("mods_id");
+
+                    b.Property<decimal>("ScoresId")
+                        .HasColumnType("numeric(20,0)")
+                        .HasColumnName("scores_id");
+
+                    b.HasKey("ModsId", "ScoresId")
+                        .HasName("pk_mod_score");
+
+                    b.HasIndex("ScoresId")
+                        .HasDatabaseName("ix_mod_score_scores_id");
+
+                    b.ToTable("mod_score", (string)null);
+                });
+
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.Beatmap", b =>
                 {
                     b.HasOne("Lazerboard.Data.Database.Entities.Beatmapset", "Beatmapset")
@@ -809,6 +848,23 @@ namespace OsuScoreStats.Migrations
                     b.Navigation("ReportedUser");
 
                     b.Navigation("ReportingUser");
+                });
+
+            modelBuilder.Entity("ModScore", b =>
+                {
+                    b.HasOne("Lazerboard.Data.Database.Entities.Mod", null)
+                        .WithMany()
+                        .HasForeignKey("ModsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mod_score_mod_mods_id");
+
+                    b.HasOne("Lazerboard.Data.Database.Entities.Score", null)
+                        .WithMany()
+                        .HasForeignKey("ScoresId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mod_score_scores_scores_id");
                 });
 
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.Beatmap", b =>

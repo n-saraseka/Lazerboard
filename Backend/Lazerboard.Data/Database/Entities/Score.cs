@@ -15,6 +15,7 @@ public class Score : IEntity<ulong>
     public int UserId { get; set; }
     public Grade Grade { get; set; }
     public List<string> ModAcronyms { get; set; } = new();
+    public List<Mod> Mods { get; set; } = new();
     public double? SpeedChange { get; set; }
     public float Accuracy { get; set; }
     public int Combo { get; set; }

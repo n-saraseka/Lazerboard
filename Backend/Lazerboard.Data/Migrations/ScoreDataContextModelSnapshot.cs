@@ -240,8 +240,8 @@ namespace OsuScoreStats.Migrations
 
                     b.Property<string>("Acronym")
                         .IsRequired()
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
                         .HasColumnName("acronym");
 
                     b.HasKey("Id")

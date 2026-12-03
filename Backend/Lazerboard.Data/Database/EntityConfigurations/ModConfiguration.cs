@@ -10,7 +10,7 @@ public class ModConfiguration : IEntityTypeConfiguration<Mod>
     {
         builder
             .Property(m => m.Acronym)
-            .HasMaxLength(2);
+            .HasMaxLength(3);
         builder
             .HasIndex(m => m.Acronym)
             .IsUnique();

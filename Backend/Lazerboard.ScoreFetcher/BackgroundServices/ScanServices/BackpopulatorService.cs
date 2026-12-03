@@ -45,8 +45,7 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
             logger.Log(LogLevel.Information, "Added missing convert flags in {executionTime}", elapsed);
             
             startedAt = DateTime.UtcNow;
-            var page = 0;
-            while (await AddModsDataToModsTableFromScores(page++, stoppingToken))
+            while (await AddModsDataToModsTableFromScores(stoppingToken))
             {
                 await Task.Delay(DelayBetweenBatches, stoppingToken);
             }
@@ -222,31 +221,29 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
     /// <summary>
     /// Add missing mods data to mods table from scores
     /// </summary>
-    /// <param name="page">The page of scores</param>
     /// <param name="token">A <see cref="CancellationToken"/></param>
     /// <returns></returns>
-    private async Task<bool> AddModsDataToModsTableFromScores(int page, CancellationToken token)
+    private async Task<bool> AddModsDataToModsTableFromScores(CancellationToken token)
     {
         using var scope = serviceProvider.CreateScope();
         var scoreRepo = scope.ServiceProvider.GetRequiredService<IScoreRepository>();
         var unlistedScoreRepo = scope.ServiceProvider.GetRequiredService<IUnlistedScoreRepository>();
-        var modRepo = scope.ServiceProvider.GetRequiredService<IModRepository>();
         var dataProcessor = scope.ServiceProvider.GetRequiredService<IDataProcessor>();
 
         var scoresBatch = await scoreRepo
             .GetAll()
+            .Where(s => s.ModAcronyms.Count > 0)
+            .OrderBy(s => s.Id)
             .AsSplitQuery()
             .Include(s => s.Mods)
-            .OrderBy(s => s.Id)
-            .Skip(page * ScoresBatchSize)
             .Take(ScoresBatchSize)
             .ToListAsync(token);
         var unlistedScoresBatch = await unlistedScoreRepo
             .GetAll()
+            .Where(s => s.ModAcronyms.Count > 0)
+            .OrderBy(s => s.Id)
             .AsSplitQuery()
             .Include(s => s.Mods)
-            .OrderBy(s => s.Id)
-            .Skip(page * ScoresBatchSize)
             .Take(ScoresBatchSize)
             .ToListAsync(token);
         if (scoresBatch.Count == 0 && unlistedScoresBatch.Count == 0) return false;

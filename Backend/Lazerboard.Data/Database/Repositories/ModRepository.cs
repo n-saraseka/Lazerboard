@@ -7,5 +7,5 @@ namespace Lazerboard.Data.Database.Repositories;
 public class ModRepository(ScoreDataContext db)  : BaseRepository<Mod, int>(db), IModRepository
 { 
     public Task<List<Mod>> GetByAcronymsAsync(List<string> acronyms, CancellationToken cancellationToken) =>
-        GetAll().Where(m => acronyms.Contains(m.Acronym)).ToListAsync(cancellationToken);
+        GetAll().AsNoTracking().Where(m => acronyms.Contains(m.Acronym)).ToListAsync(cancellationToken);
 }

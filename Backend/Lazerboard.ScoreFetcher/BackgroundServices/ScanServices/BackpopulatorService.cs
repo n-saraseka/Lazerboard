@@ -229,8 +229,11 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
     {
         using var scope = serviceProvider.CreateScope();
         var scoreRepo = scope.ServiceProvider.GetRequiredService<IScoreRepository>();
+        var unlistedScoreRepo = scope.ServiceProvider.GetRequiredService<IUnlistedScoreRepository>();
+        var modRepo = scope.ServiceProvider.GetRequiredService<IModRepository>();
+        var dataProcessor = scope.ServiceProvider.GetRequiredService<IDataProcessor>();
 
-        var batch = await scoreRepo
+        var scoresBatch = await scoreRepo
             .GetAll()
             .AsSplitQuery()
             .Include(s => s.Mods)
@@ -238,30 +241,55 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
             .Skip(page * ScoresBatchSize)
             .Take(ScoresBatchSize)
             .ToListAsync(token);
-        if (batch.Count == 0) return false;
-        batch = batch.Where(s => s.ModAcronyms.Count > 0 && s.Mods.Count == 0).ToList();
+        var unlistedScoresBatch = await unlistedScoreRepo
+            .GetAll()
+            .AsSplitQuery()
+            .Include(s => s.Mods)
+            .OrderBy(s => s.Id)
+            .Skip(page * ScoresBatchSize)
+            .Take(ScoresBatchSize)
+            .ToListAsync(token);
+        if (scoresBatch.Count == 0 && unlistedScoresBatch.Count == 0) return false;
+        scoresBatch = scoresBatch.Where(s => s.ModAcronyms.Count > 0 && s.Mods.Count == 0).ToList();
+        unlistedScoresBatch = unlistedScoresBatch.Where(s => s.ModAcronyms.Count > 0 && s.Mods.Count == 0).ToList();
         
         // If this batch is already processed, skip it but continue backpopulation.
-        if (batch.Count == 0) return true;
+        if (scoresBatch.Count == 0 && unlistedScoresBatch.Count == 0) return true;
         
-        var modAcronyms = batch.SelectMany(s => s.ModAcronyms).Distinct().ToList();
-        var mods = modAcronyms.Select(m => new Mod
-        {
-            Acronym = m,
-        }).ToList();
+        var modAcronyms = scoresBatch
+            .SelectMany(s => s.ModAcronyms)
+            .Concat(unlistedScoresBatch.SelectMany(s => s.ModAcronyms))
+            .Distinct().ToList();
+        var mods = await dataProcessor.ProcessModsAsync(modAcronyms, token);
         var modsDict = mods.ToDictionary(m => m.Acronym, m => m);
 
-        batch = batch.Select(s =>
+        scoresBatch = scoresBatch.Select(s =>
+        {
+            s.Mods.AddRange(s.ModAcronyms.Select(a => modsDict[a]));
+            s.ModAcronyms = [];
+            return s;
+        }).ToList();
+        unlistedScoresBatch = unlistedScoresBatch.Select(s =>
         {
             s.Mods.AddRange(s.ModAcronyms.Select(a => modsDict[a]));
             s.ModAcronyms = [];
             return s;
         }).ToList();
         
-        scoreRepo.UpdateBulk(batch);
+        scoreRepo.UpdateBulk(scoresBatch);
+        unlistedScoreRepo.UpdateBulk(unlistedScoresBatch);
         await scoreRepo.SaveChangesAsync(token);
-        logger.Log(LogLevel.Information, "Added missing mods from {scoresCount} scores between IDs {minId} and {maxId} to the database",
-            batch.Count, batch.Min(s => s.Id), batch.Max(s => s.Id));
+        if (scoresBatch.Count > 0)
+        {
+            logger.Log(LogLevel.Information, "Added missing mods from {scoresCount} scores between IDs {minId} and {maxId} to the database",
+                scoresBatch.Count, scoresBatch.Min(s => s.Id), scoresBatch.Max(s => s.Id));
+        }
+
+        if (unlistedScoresBatch.Count > 0)
+        {
+            logger.Log(LogLevel.Information, "Added missing mods from {scoresCount} unlisted scores between IDs {minId} and {maxId} to the database",
+                unlistedScoresBatch.Count, unlistedScoresBatch.Min(s => s.Id), unlistedScoresBatch.Max(s => s.Id));
+        }
         return true;
     }
 }

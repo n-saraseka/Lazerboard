@@ -14,6 +14,7 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
     IUserRepository userRepository,
     IScoreRepository scoreRepository,
     IUnlistedScoreRepository unlistedScoreRepository,
+    IModRepository modRepository,
     IOsuEntityToDtoService entityToDtoService,
     ILogger<IDataProcessor> logger): IDataProcessor
 {
@@ -410,6 +411,26 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
             logger.Log(LogLevel.Error, exception, "Couldn't process scores! Scores: {@scores}", scores);
             return 0;
         }
+    }
+
+    /// <summary>
+    /// Add new mods to the database
+    /// </summary>
+    /// <param name="acronyms">A list of acronyms</param>
+    /// <param name="ct">A <see cref="CancellationToken"/></param>
+    /// <returns>A list of <see cref="Mod"/>s</returns>
+    public async Task<List<Mod>> ProcessModsAsync(List<string> acronyms, CancellationToken ct)
+    {
+        var existingMods = await modRepository.GetByAcronymsAsync(acronyms, ct);
+        var existingAcronyms = existingMods.Select(m => m.Acronym);
+        var newAcronyms = acronyms.Where(m => !existingAcronyms.Contains(m)).ToList();
+        var mods = newAcronyms.Select(a => new Mod
+        {
+            Acronym = a,
+        }).ToList();
+        modRepository.CreateBulk(mods);
+        await modRepository.SaveChangesAsync(ct);
+        return mods.Concat(existingMods).ToList();
     }
 
     /// <summary>

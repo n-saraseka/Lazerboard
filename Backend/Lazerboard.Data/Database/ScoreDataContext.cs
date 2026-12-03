@@ -17,6 +17,7 @@ public class ScoreDataContext(DbContextOptions<ScoreDataContext> options) : DbCo
     public DbSet<UserScanLog> UserScanLogs { get; set; }
     public DbSet<UserReport> UserReports { get; set; }
     public DbSet<UserCooldown> UserCooldowns { get; set; }
+    public DbSet<Mod> Mods { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,7 @@ public class ScoreDataContext(DbContextOptions<ScoreDataContext> options) : DbCo
         modelBuilder.ApplyConfiguration(new BeatmapsetConfiguration());
         modelBuilder.ApplyConfiguration(new UnlistedScoreConfiguration());
         modelBuilder.ApplyConfiguration(new UserReportConfiguration());
+        modelBuilder.ApplyConfiguration(new ModConfiguration());
     }
 }
     

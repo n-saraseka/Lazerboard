@@ -64,6 +64,7 @@ builder.Services.AddScoped<IBeatmapsetScanLogRepository, BeatmapsetScanLogReposi
 builder.Services.AddScoped<IRemovedBeatmapsetRepository, RemovedBeatmapsetRepository>();
 builder.Services.AddScoped<IUserScanLogRepository, UserScanLogRepository>();
 builder.Services.AddScoped<IUserReportsRepository, UserReportsRepository>();
+builder.Services.AddScoped<IModRepository, ModRepository>();
 builder.Services.AddScoped<IOsuEntityToDtoService, OsuEntityToDtoService>();
 #endregion
 

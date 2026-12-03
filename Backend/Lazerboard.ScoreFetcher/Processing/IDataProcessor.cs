@@ -17,5 +17,6 @@ public interface IDataProcessor
     Task<int> ProcessScoresAsync(IList<APIScore> scores, 
         ScoreSource source,
         CancellationToken ct);
+    Task<List<Mod>> ProcessModsAsync(List<string> acronyms, CancellationToken ct);
     Task<int> GetSecondHighestBeatmapsetIdAsync(CancellationToken cancellationToken);
 }

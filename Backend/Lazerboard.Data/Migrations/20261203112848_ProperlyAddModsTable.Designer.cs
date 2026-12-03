@@ -15,8 +15,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace OsuScoreStats.Migrations
 {
     [DbContext(typeof(ScoreDataContext))]
-    [Migration("20261202092204_AddModsTable")]
-    partial class AddModsTable
+    [Migration("20261203112848_ProperlyAddModsTable")]
+    partial class ProperlyAddModsTable
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -243,13 +243,18 @@ namespace OsuScoreStats.Migrations
 
                     b.Property<string>("Acronym")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
                         .HasColumnName("acronym");
 
                     b.HasKey("Id")
-                        .HasName("pk_mod");
+                        .HasName("pk_mods");
 
-                    b.ToTable("mod", (string)null);
+                    b.HasIndex("Acronym")
+                        .IsUnique()
+                        .HasDatabaseName("ix_mods_acronym");
+
+                    b.ToTable("mods", (string)null);
                 });
 
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.RemovedBeatmapset", b =>
@@ -736,6 +741,25 @@ namespace OsuScoreStats.Migrations
                     b.ToTable("mod_score", (string)null);
                 });
 
+            modelBuilder.Entity("ModUnlistedScore", b =>
+                {
+                    b.Property<int>("ModsId")
+                        .HasColumnType("integer")
+                        .HasColumnName("mods_id");
+
+                    b.Property<decimal>("UnlistedScoresId")
+                        .HasColumnType("numeric(20,0)")
+                        .HasColumnName("unlisted_scores_id");
+
+                    b.HasKey("ModsId", "UnlistedScoresId")
+                        .HasName("pk_mod_unlisted_score");
+
+                    b.HasIndex("UnlistedScoresId")
+                        .HasDatabaseName("ix_mod_unlisted_score_unlisted_scores_id");
+
+                    b.ToTable("mod_unlisted_score", (string)null);
+                });
+
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.Beatmap", b =>
                 {
                     b.HasOne("Lazerboard.Data.Database.Entities.Beatmapset", "Beatmapset")
@@ -860,7 +884,7 @@ namespace OsuScoreStats.Migrations
                         .HasForeignKey("ModsId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_mod_score_mod_mods_id");
+                        .HasConstraintName("fk_mod_score_mods_mods_id");
 
                     b.HasOne("Lazerboard.Data.Database.Entities.Score", null)
                         .WithMany()
@@ -868,6 +892,23 @@ namespace OsuScoreStats.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_mod_score_scores_scores_id");
+                });
+
+            modelBuilder.Entity("ModUnlistedScore", b =>
+                {
+                    b.HasOne("Lazerboard.Data.Database.Entities.Mod", null)
+                        .WithMany()
+                        .HasForeignKey("ModsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mod_unlisted_score_mods_mods_id");
+
+                    b.HasOne("Lazerboard.Data.Database.Entities.UnlistedScore", null)
+                        .WithMany()
+                        .HasForeignKey("UnlistedScoresId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mod_unlisted_score_unlisted_scores_unlisted_scores_id");
                 });
 
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.Beatmap", b =>

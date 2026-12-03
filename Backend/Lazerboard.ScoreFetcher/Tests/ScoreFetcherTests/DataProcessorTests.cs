@@ -21,6 +21,7 @@ public class DataProcessorTests
     private Mock<IUserRepository> _userRepository;
     private Mock<IScoreRepository> _scoreRepository;
     private Mock<IUnlistedScoreRepository> _unlistedScoreRepository;
+    private Mock<IModRepository> _modRepository;
     private Mock<IOsuEntityToDtoService> _osuEntityToDtoService;
     private Mock<ILogger<IDataProcessor>> _logger;
 
@@ -33,6 +34,7 @@ public class DataProcessorTests
         _userRepository = new();
         _scoreRepository = new();
         _unlistedScoreRepository = new();
+        _modRepository = new();
         _osuEntityToDtoService = new();
         _logger = new Mock<ILogger<IDataProcessor>>();
         _dataProcessor = new DataProcessor(_beatmapsetRepository.Object, 
@@ -41,6 +43,7 @@ public class DataProcessorTests
             _userRepository.Object, 
             _scoreRepository.Object,
             _unlistedScoreRepository.Object,
+            _modRepository.Object,
             _osuEntityToDtoService.Object,
             _logger.Object);
     }

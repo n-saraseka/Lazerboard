@@ -17,6 +17,9 @@ public class UnlistedScoreConfiguration : IEntityTypeConfiguration<UnlistedScore
             .WithMany()
             .HasForeignKey(s => s.UserId);
         builder
+            .HasMany(s => s.Mods)
+            .WithMany(m => m.UnlistedScores);
+        builder
             .HasIndex(s => s.ScoreSource);
         builder.ComplexProperty(s => s.Statistics, stats => stats.ToJson());
     }

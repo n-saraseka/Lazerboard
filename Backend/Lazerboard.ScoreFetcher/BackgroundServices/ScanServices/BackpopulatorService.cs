@@ -13,8 +13,9 @@ namespace Lazerboard.ScoreFetcher.BackgroundServices.ScanServices;
 public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<BackpopulatorService> logger) : BackgroundService
 {
     private const int BeatmapBatchSize = 15;
-    private const int ScoresBatchSize = 10000;
+    private const int ScoresBatchSize = 2000;
     private const int DelayBetweenBatches = 250;
+    private ulong _minScoreId, _minUnlistedScoreId;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -45,6 +46,7 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
             logger.Log(LogLevel.Information, "Added missing convert flags in {executionTime}", elapsed);
             
             startedAt = DateTime.UtcNow;
+            await GetMinIdsWithModAcronyms(stoppingToken);
             while (await AddModsDataToModsTableFromScores(stoppingToken))
             {
                 await Task.Delay(DelayBetweenBatches, stoppingToken);
@@ -219,6 +221,36 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
     }
 
     /// <summary>
+    /// Get initial minimum (unlisted) score IDs that still have mod acronyms filled out
+    /// </summary>
+    /// <param name="token">A <see cref="CancellationToken"/></param>
+    private async Task GetMinIdsWithModAcronyms(CancellationToken token)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var scoreRepo = scope.ServiceProvider.GetRequiredService<IScoreRepository>();
+        var unlistedScoreRepo = scope.ServiceProvider.GetRequiredService<IUnlistedScoreRepository>();
+
+        _minScoreId = await scoreRepo
+            .GetAll()
+            .AsNoTracking()
+            .Where(s => s.ModAcronyms.Count > 0 && !s.Mods.Any())
+            .OrderBy(s => s.Id)
+            .Select(s => s.Id)
+            .FirstOrDefaultAsync(token);
+        
+        _minUnlistedScoreId = await unlistedScoreRepo
+            .GetAll()
+            .AsNoTracking()
+            .Where(s => s.ModAcronyms.Count > 0 && !s.Mods.Any())
+            .OrderBy(s => s.Id)
+            .Select(s => s.Id)
+            .FirstOrDefaultAsync(token);
+        
+        logger.Log(LogLevel.Information, "Min score ID: {minScoreId}; min unlisted score ID: {minUnlistedId}",
+            _minScoreId, _minUnlistedScoreId);
+    }
+
+    /// <summary>
     /// Add missing mods data to mods table from scores
     /// </summary>
     /// <param name="token">A <see cref="CancellationToken"/></param>
@@ -230,28 +262,26 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
         var unlistedScoreRepo = scope.ServiceProvider.GetRequiredService<IUnlistedScoreRepository>();
         var dataProcessor = scope.ServiceProvider.GetRequiredService<IDataProcessor>();
 
-        var scoresBatch = await scoreRepo
+        var scoreIds = await scoreRepo
             .GetAll()
-            .Where(s => s.ModAcronyms.Count > 0)
+            .Where(s => s.Id >= _minScoreId && s.ModAcronyms.Count > 0 && !s.Mods.Any())
             .OrderBy(s => s.Id)
-            .AsSplitQuery()
-            .Include(s => s.Mods)
+            .Select(s => s.Id)
             .Take(ScoresBatchSize)
             .ToListAsync(token);
-        var unlistedScoresBatch = await unlistedScoreRepo
+        var unlistedIds = await unlistedScoreRepo
             .GetAll()
-            .Where(s => s.ModAcronyms.Count > 0)
+            .Where(s => s.Id >= _minUnlistedScoreId && s.ModAcronyms.Count > 0 && !s.Mods.Any())
             .OrderBy(s => s.Id)
-            .AsSplitQuery()
-            .Include(s => s.Mods)
+            .Select(s => s.Id)
             .Take(ScoresBatchSize)
             .ToListAsync(token);
-        if (scoresBatch.Count == 0 && unlistedScoresBatch.Count == 0) return false;
-        scoresBatch = scoresBatch.Where(s => s.ModAcronyms.Count > 0 && s.Mods.Count == 0).ToList();
-        unlistedScoresBatch = unlistedScoresBatch.Where(s => s.ModAcronyms.Count > 0 && s.Mods.Count == 0).ToList();
-        
-        // If this batch is already processed, skip it but continue backpopulation.
-        if (scoresBatch.Count == 0 && unlistedScoresBatch.Count == 0) return true;
+        if (scoreIds.Count == 0 && unlistedIds.Count == 0) return false;
+        _minScoreId = scoreIds.Count == 0 ? _minScoreId : scoreIds.Max();
+        _minUnlistedScoreId = unlistedIds.Count == 0 ? _minUnlistedScoreId : unlistedIds.Max();
+
+        var scoresBatch = await scoreRepo.GetBulkAsync(scoreIds, token);
+        var unlistedScoresBatch = await unlistedScoreRepo.GetBulkAsync(scoreIds, token);
         
         var modAcronyms = scoresBatch
             .SelectMany(s => s.ModAcronyms)
@@ -263,7 +293,6 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
         scoresBatch = scoresBatch.Select(s =>
         {
             s.Mods.AddRange(s.ModAcronyms.Select(a => modsDict[a]));
-            s.ModAcronyms = [];
             return s;
         }).ToList();
         unlistedScoresBatch = unlistedScoresBatch.Select(s =>

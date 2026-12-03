@@ -236,6 +236,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -308,6 +310,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -356,6 +360,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -464,6 +470,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -549,6 +557,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -648,6 +658,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -747,6 +759,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -852,6 +866,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -956,6 +972,8 @@ public class DataProcessorTests
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -1040,6 +1058,8 @@ public class DataProcessorTests
             }).ToList());
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _modRepository.Setup(r => r.GetByAcronymsAsync(It.IsAny<List<string>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {

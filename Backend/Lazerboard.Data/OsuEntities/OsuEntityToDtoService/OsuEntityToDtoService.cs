@@ -34,7 +34,6 @@ public class OsuEntityToDtoService : IOsuEntityToDtoService
 
         foreach (var mod in score.Mods)
         {
-            var acronym = mod.Acronym;
             if (mod.Settings.TryGetValue("speed_change", out var value))
             {
                 if (value is long change)
@@ -43,11 +42,6 @@ public class OsuEntityToDtoService : IOsuEntityToDtoService
                     // We have to do that because of floating point weirdness.
                     dto.SpeedChange = Math.Floor(changeDouble * 100) / 100;
             }
-            
-            dto.Mods.Add(new Mod
-            {
-                Acronym = acronym
-            });
         }
         
         if (dto.SpeedChange == null)

@@ -219,10 +219,16 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
         scores = scores.DistinctBy(s => s.Id).ToList(); // Deduplicate by ID just in case.
         
         logger.Log(LogLevel.Information, "Processing {count} significant scores...", scores.Count);
+        
         var beatmapIds = scores.Select(s => s.BeatmapId).Distinct().ToList();
         var groupedScores = scores.GroupBy(s => new { s.BeatmapId, s.Mode });
         var existingScores = await scoreRepository.GetByBeatmapIdsAsync(beatmapIds, ct);
         var groupedExistingScores = existingScores.GroupBy(s => new { s.BeatmapId, s.Mode }).ToList();
+
+        var modAcronyms = scores.SelectMany(s => s.Mods.Select(m => m.Acronym)).Distinct().ToList();
+        var mods = await ProcessModsAsync(modAcronyms, ct);
+        var modsDict = mods.ToDictionary(m => m.Acronym, m => m);
+        
         var modeData = await beatmapRepository.GetModeDataAsync(beatmapIds, ct);
 
         var updatedCount = 0;
@@ -237,6 +243,7 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                 .Select(s =>
                 {
                     var dto = entityToDtoService.ScoreEntityToDto(s, source, modeData[s.BeatmapId]);
+                    dto.Mods = s.Mods.Select(m => modsDict[m.Acronym]).ToList();
                     return dto;
                 })
                 .DistinctBy(s => s.Id)

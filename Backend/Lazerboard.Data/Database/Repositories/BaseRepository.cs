@@ -14,7 +14,7 @@ public class BaseRepository<T, TKey>(ScoreDataContext db) : IRepository<T, TKey>
     /// Get all items
     /// </summary>
     /// <returns>An <see cref="IQueryable"/> that can be used to query all items of class <see cref="T"/></returns>
-    public IQueryable<T> GetAll() => Set.AsNoTracking().AsQueryable();
+    public IQueryable<T> GetAll() => Set.AsQueryable();
     
     /// <summary>
     /// Get the <see cref="ScoreDataContext"/>

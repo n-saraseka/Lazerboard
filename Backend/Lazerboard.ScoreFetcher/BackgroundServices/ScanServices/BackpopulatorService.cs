@@ -12,8 +12,9 @@ namespace Lazerboard.ScoreFetcher.BackgroundServices.ScanServices;
 
 public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<BackpopulatorService> logger) : BackgroundService
 {
-    private const int BatchSize = 15;
-    private const int DelayBetweenBatches = 500;
+    private const int BeatmapBatchSize = 15;
+    private const int ScoresBatchSize = 10000;
+    private const int DelayBetweenBatches = 250;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -42,6 +43,15 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
             }
             elapsed = DateTime.UtcNow - startedAt;
             logger.Log(LogLevel.Information, "Added missing convert flags in {executionTime}", elapsed);
+            
+            startedAt = DateTime.UtcNow;
+            var page = 0;
+            while (await AddModsDataToModsTableFromScores(page++, stoppingToken))
+            {
+                await Task.Delay(DelayBetweenBatches, stoppingToken);
+            }
+            elapsed = DateTime.UtcNow - startedAt;
+            logger.Log(LogLevel.Information, "Added missing mods in {executionTime}", elapsed);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         { }
@@ -63,7 +73,7 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
         var beatmapsets = await beatmapsetRepo
             .GetAll()
             .Where(b => b.UserId == null)
-            .Take(BatchSize)
+            .Take(BeatmapBatchSize)
             .ToListAsync(token);
         if (beatmapsets.Count == 0) return false;
         
@@ -110,8 +120,8 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
         foreach (var beatmapset in beatmapsets)
         {
             var respectiveApiBeatmapset = apiBeatmapsets.FirstOrDefault(b => b.Id == beatmapset.Id);
-            beatmapset.Creator = respectiveApiBeatmapset?.Creator;
-            beatmapset.UserId = respectiveApiBeatmapset?.UserId ?? 0;
+            beatmapset.Creator = respectiveApiBeatmapset!.Creator;
+            beatmapset.UserId = respectiveApiBeatmapset.UserId;
             beatmapsetRepo.Update(beatmapset);
         }
         
@@ -149,7 +159,7 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
         var beatmaps = await beatmapRepo
             .GetAll()
             .Where(b => b.Health == null)
-            .Take(BatchSize)
+            .Take(BeatmapBatchSize)
             .ToListAsync(token);
 
         if (beatmaps.Count == 0) return false;
@@ -177,6 +187,11 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
         return true;
     }
 
+    /// <summary>
+    /// Add missing <see cref="Score.IsConvert"/> flags
+    /// </summary>
+    /// <param name="token">A <see cref="CancellationToken"/></param>
+    /// <returns>True if should continue backpopulation, false otherwise</returns>
     private async Task<bool> AddMissingConvertFlagsAsync(CancellationToken token)
     {
         using var scope = serviceProvider.CreateScope();
@@ -188,7 +203,7 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
             .Where(b => b.Scores.Any(s => s.IsConvert == null));
 
         var batch = await mapsWithNullConvertFlags
-            .Take(BatchSize)
+            .Take(BeatmapBatchSize)
             .ToDictionaryAsync(b => b.Id, b => b.Mode, token);
         if (batch.Count == 0) return false;
         
@@ -201,6 +216,52 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
             .ExecuteSqlAsync($"UPDATE scores s SET is_convert = (s.mode != v.mode) FROM unnest({batch.Select(kvp => kvp.Key)}::int[], {batch.Select(kvp => kvp.Value)}::mode[]) AS v(beatmap_id, mode) WHERE s.beatmap_id = v.beatmap_id", 
                 token);
         logger.Log(LogLevel.Information, "Added missing convert attributes to {scoreCount} scores", updatedScores);
+        return true;
+    }
+
+    /// <summary>
+    /// Add missing mods data to mods table from scores
+    /// </summary>
+    /// <param name="page">The page of scores</param>
+    /// <param name="token">A <see cref="CancellationToken"/></param>
+    /// <returns></returns>
+    private async Task<bool> AddModsDataToModsTableFromScores(int page, CancellationToken token)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var scoreRepo = scope.ServiceProvider.GetRequiredService<IScoreRepository>();
+
+        var batch = await scoreRepo
+            .GetAll()
+            .AsSplitQuery()
+            .Include(s => s.Mods)
+            .OrderBy(s => s.Id)
+            .Skip(page * ScoresBatchSize)
+            .Take(ScoresBatchSize)
+            .ToListAsync(token);
+        if (batch.Count == 0) return false;
+        batch = batch.Where(s => s.ModAcronyms.Count > 0 && s.Mods.Count == 0).ToList();
+        
+        // If this batch is already processed, skip it but continue backpopulation.
+        if (batch.Count == 0) return true;
+        
+        var modAcronyms = batch.SelectMany(s => s.ModAcronyms).Distinct().ToList();
+        var mods = modAcronyms.Select(m => new Mod
+        {
+            Acronym = m,
+        }).ToList();
+        var modsDict = mods.ToDictionary(m => m.Acronym, m => m);
+
+        batch = batch.Select(s =>
+        {
+            s.Mods.AddRange(s.ModAcronyms.Select(a => modsDict[a]));
+            s.ModAcronyms = [];
+            return s;
+        }).ToList();
+        
+        scoreRepo.UpdateBulk(batch);
+        await scoreRepo.SaveChangesAsync(token);
+        logger.Log(LogLevel.Information, "Added missing mods from {scoresCount} scores between IDs {minId} and {maxId} to the database",
+            batch.Count, batch.Min(s => s.Id), batch.Max(s => s.Id));
         return true;
     }
 }

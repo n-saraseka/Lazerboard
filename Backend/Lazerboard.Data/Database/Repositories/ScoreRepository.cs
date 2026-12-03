@@ -20,6 +20,8 @@ public class ScoreRepository(ScoreDataContext db) : BaseRepository<Score, ulong>
             .AsNoTracking()
             .Where(s => s.BeatmapId == beatmapId && s.Mode == mode)
             .OrderBy(s => s.Rank)
+            .AsSplitQuery()
+            .Include(s => s.Mods)
             .Include(s => s.User)
             .ThenInclude(u => u!.Country)
             .ToListAsync(cancellationToken);
@@ -62,11 +64,15 @@ public class ScoreRepository(ScoreDataContext db) : BaseRepository<Score, ulong>
 
     public IQueryable<Score> GetByUserId(int userId) => Set
         .AsNoTracking()
-        .Where(s => s.UserId == userId);
+        .Where(s => s.UserId == userId)
+        .AsSplitQuery()
+        .Include(s => s.Mods);
     
     public IQueryable<Score> GetByUserIds(IList<int> userIds) => Set
         .AsNoTracking()
         .Where(s => userIds.Contains(s.UserId))
+        .AsSplitQuery()
+        .Include(s => s.Mods)
         .OrderBy(s => s.Id);
 
     public IQueryable<int> GetUserIdsFromScoresAfterDate(DateTime startTime, DateTime endTime) =>

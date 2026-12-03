@@ -40,11 +40,14 @@ public class OsuEntityToDtoService : IOsuEntityToDtoService
                 if (value is long change)
                     dto.SpeedChange = change;
                 else if (value is double changeDouble)
-                    // Having to do that because of floating point weirdness.
+                    // We have to do that because of floating point weirdness.
                     dto.SpeedChange = Math.Floor(changeDouble * 100) / 100;
             }
             
-            dto.ModAcronyms.Add(acronym);
+            dto.Mods.Add(new Mod
+            {
+                Acronym = acronym
+            });
         }
         
         if (dto.SpeedChange == null)

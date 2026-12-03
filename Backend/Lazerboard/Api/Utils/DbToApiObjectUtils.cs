@@ -52,7 +52,7 @@ public static class DbToApiObjectUtils
         User = score.User == null ? null : DbUserToApiUser(score.User),
         UserId = score.UserId,
         Grade = score.Grade,
-        ModAcronyms = score.ModAcronyms,
+        ModAcronyms = score.Mods.Count == 0 ? score.ModAcronyms : score.Mods.Select(m => m.Acronym).ToList(),
         SpeedChange = score.SpeedChange,
         Accuracy = score.Accuracy,
         Combo = score.Combo,

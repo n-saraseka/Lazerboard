@@ -58,6 +58,7 @@ public class RankingController(IScoreRepository scoreRepository,
             SpeedRange = command.SpeedRange,
             CountryCode = command.CountryCode,
             ExcludeConverts = command.ExcludeConverts,
+            RankedDateRange = command.RankedDateRange,
             BeatmapStatus = command.BeatmapStatus
         };
 
@@ -100,6 +101,7 @@ public class RankingController(IScoreRepository scoreRepository,
         var filteredCommand = new ScoreQueryCommand
         {
             ExcludeConverts = command.ExcludeConverts,
+            RankedDateRange = command.RankedDateRange,
             StarRange = command.StarRange,
             PpRange = command.PpRange,
             CountryCode = command.CountryCode,

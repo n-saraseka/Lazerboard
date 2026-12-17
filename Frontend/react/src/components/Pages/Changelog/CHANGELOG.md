@@ -1,6 +1,14 @@
+## Dec 17, 2026
+
+### Web and backend
+
+#### Added
+
+- Implemented ability to filter some content on the website by beatmap ranked date.
+
 ## Dec 1, 2026
 
-### Web
+### Web and backend
 
 #### Added
 

@@ -244,6 +244,29 @@ function Filters({filters, setFilters, isRanking, countries}) {
                         </td>
                     </tr>
                 )}
+                {possibleFilters.includes('rankedDateRange') && (
+                    <tr>
+                        <td>Ranked date:</td>
+                        <td>
+                            <div className="filter-container">
+                                <label htmlFor="rankedDateStart">From: <input id="rankedDateStart" name="rankedDateStart" type="date"
+                                                                        value={filters.rankedDateRange.min} max={currentDate} onChange={(e) => {
+                                    const allFilters = {...filters,
+                                        rankedDateRange: {...filters.rankedDateRange, min: e.target.value === '' ? null : e.target.value}};
+                                    setFilters(allFilters);
+                                }}/>
+                                </label>
+                                <label htmlFor="rankedDateEnd">to: <input id="rankedDateEnd" name="rankedDateEnd" type="date"
+                                                                    value={filters.rankedDateRange.max} max={currentDate} onChange={(e) => {
+                                    const allFilters = {...filters,
+                                        rankedDateRange: {...filters.rankedDateRange, max: e.target.value === '' ? null : e.target.value}};
+                                    setFilters(allFilters);
+                                }}/>
+                                </label>
+                            </div>
+                        </td>
+                    </tr>
+                )}
                 {possibleFilters.includes('includeMods') && (
                     <>
                         <tr>

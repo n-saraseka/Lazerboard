@@ -31,6 +31,7 @@ function UserPage({user}) {
         modes: globalPreferences.modes,
         excludeConverts: globalPreferences.excludeConverts,
         dateRange: {min: null, max: null},
+        rankedDateRange: {min: null, max: null},
         rankRange: {min: null, max: null},
         ppRange: {min: null, max: null},
         accRange: {min: null, max: null},

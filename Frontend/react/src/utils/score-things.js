@@ -226,6 +226,11 @@ export function createScoreQueryCommand(filters) {
             filters.dateRange.max === '' ? null : filters.dateRange.max];
     }
 
+    if (filters.rankedDateRange !== undefined) {
+        scoreQueryCommand.rankedDateRange = [filters.rankedDateRange.min === '' ? null : filters.rankedDateRange.min,
+            filters.rankedDateRange.max === '' ? null : filters.rankedDateRange.max];
+    }
+
     if (filters.rankRange !== undefined) {
         scoreQueryCommand.rankRange = [filters.rankRange.min, filters.rankRange.max];
     }

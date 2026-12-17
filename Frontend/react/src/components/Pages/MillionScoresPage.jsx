@@ -29,6 +29,7 @@ function MillionScoresPage({countries}) {
         starRange: {min: null, max: null},
         ppRange: {min: null, max: null},
         rateRange: {min: null, max: null},
+        rankedDateRange: {min: null, max: null},
         country: null,
         sortBy: 'pp',
         sortDir: 'desc',

@@ -107,6 +107,7 @@ public class UsersController(IScoreRepository scoreRepository,
             SortBy = command.SortBy,
             IsDescending = command.IsDescending,
             ExcludeConverts = command.ExcludeConverts,
+            RankedDateRange = command.RankedDateRange,
             BeatmapStatus = command.BeatmapStatus
         };
 
@@ -125,6 +126,7 @@ public class UsersController(IScoreRepository scoreRepository,
             scoresResponseString = $"userscores-{userId}-{scoresQueryString}";
             
             query = query.Skip(scoresAmount * (scoresPage - 1)).Take(scoresAmount + 1);
+            Console.WriteLine(query.ToQueryString());
             var scores = await query.ToListAsync(ct);
 
             var moreAvailable = scores.Count > scoresAmount;
@@ -191,6 +193,7 @@ public class UsersController(IScoreRepository scoreRepository,
             AccuracyRange = command.AccuracyRange,
             SpeedRange = command.SpeedRange,
             ExcludeConverts = command.ExcludeConverts,
+            RankedDateRange = command.RankedDateRange,
             BeatmapStatus = command.BeatmapStatus
         };
         

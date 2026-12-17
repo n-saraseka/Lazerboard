@@ -27,6 +27,7 @@ function ScoreRankingPage({countries}) {
         ppRange: {min: null, max: null},
         accRange: {min: null, max: null},
         rateRange: {min: null, max: null},
+        rankedDateRange: {min: null, max: null},
         country: null,
         modes: globalPreferences.modes,
         excludeConverts: globalPreferences.excludeConverts,

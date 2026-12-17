@@ -25,6 +25,7 @@ function ManiaRankingPage({countries}) {
     const [filters, setFilters] = useState({
         excludeConverts: globalPreferences.excludeConverts,
         starRange: {min: null, max: null},
+        rankedDateRange: {min: null, max: null},
         ppRange: {min: null, max: null},
         country: null,
         amount: rankingPreferences.amount,

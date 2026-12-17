@@ -63,6 +63,7 @@ public class ScoresController(IScoreRepository scoreRepository,
             SortBy = command.SortBy,
             IsDescending = command.IsDescending,
             ExcludeConverts = command.ExcludeConverts,
+            RankedDateRange = command.RankedDateRange,
             BeatmapStatus = command.BeatmapStatus
         };
 
@@ -150,6 +151,7 @@ public class ScoresController(IScoreRepository scoreRepository,
             DateRange = [targetStartDate, targetEndDate],
             PpRange = command.PpRange,
             StarRange = command.StarRange,
+            RankedDateRange = command.RankedDateRange,
             SpeedRange = command.SpeedRange,
             CountryCode = command.CountryCode,
             SortBy = command.SortBy,

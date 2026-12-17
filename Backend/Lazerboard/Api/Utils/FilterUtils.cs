@@ -29,6 +29,19 @@ public static class FilterUtils
             query = query.Where(s => s.Date < maxDate);
         }
         
+        if (command.RankedDateRange[0] != null)
+        {
+            var minDate = DateTime
+                .SpecifyKind(command.RankedDateRange[0]!.Value.ToDateTime(new TimeOnly(0, 0)), DateTimeKind.Utc);
+            query = query.Where(s => s.Beatmap!.Beatmapset!.RankedDate >= minDate);
+        }
+        if (command.RankedDateRange[1] != null)
+        {
+            var maxDate = DateTime
+                .SpecifyKind(command.RankedDateRange[1]!.Value.ToDateTime(new TimeOnly(0, 0)), DateTimeKind.Utc).AddDays(1);
+            query = query.Where(s => s.Beatmap!.Beatmapset!.RankedDate < maxDate);
+        }
+        
         // Don't care for Wind Up and Wind Down scores if we filter by minimum / maximum rate
         // SpeedChange is null only if one of the following command.Mods is active: Wind Up, Wind Down, Adaptive Speed
         if (command.SpeedRange[0] != null || command.SpeedRange[1] != null) query = query.Where(s => s.SpeedChange != null);
@@ -160,6 +173,9 @@ public static class FilterUtils
         var currentDate = DateOnly.FromDateTime(DateTime.UtcNow);
         if (command.DateRange[0] != null) command.DateRange[0] = command.DateRange[0] > currentDate ? currentDate : command.DateRange[0];
         if (command.DateRange[1] != null) command.DateRange[1] = command.DateRange[1] >= currentDate ? null : command.DateRange[1];
+        
+        if (command.RankedDateRange[0] != null) command.RankedDateRange[0] = command.RankedDateRange[0] > currentDate ? currentDate : command.RankedDateRange[0];
+        if (command.RankedDateRange[1] != null) command.RankedDateRange[1] = command.RankedDateRange[1] >= currentDate ? null : command.RankedDateRange[1];
 
         if (command.RankRange[0] != null) command.RankRange[0] = command.RankRange[0] <= 1 ? null : command.RankRange[0];
         if (command.RankRange[1] != null) command.RankRange[1] = command.RankRange[0] >= 100 ? null : command.RankRange[1];

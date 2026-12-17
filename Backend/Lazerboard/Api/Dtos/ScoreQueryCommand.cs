@@ -13,9 +13,14 @@ public class ScoreQueryCommand
     public Mode[]? Modes { get; set; }
 
     /// <summary>
-    /// A list with two date values
+    /// A list with two values that represent dates when the score was set
     /// </summary>
     public List<DateOnly?> DateRange { get; set; } = [null, null];
+    
+    /// <summary>
+    /// A list with two values that represent dates when the map the score was set on was ranked
+    /// </summary>
+    public List<DateOnly?> RankedDateRange { get; set; } = [null, null];
     
     /// <summary>
     /// A list with two rank values

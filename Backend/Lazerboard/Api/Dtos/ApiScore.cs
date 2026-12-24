@@ -75,7 +75,7 @@ public class ApiScore
     /// <summary>
     /// The rank within the map's leaderboard
     /// </summary>
-    public int Rank { get; set; }
+    public int? Rank { get; set; }
     /// <summary>
     /// Whether the score was set on a converted map or not
     /// </summary>

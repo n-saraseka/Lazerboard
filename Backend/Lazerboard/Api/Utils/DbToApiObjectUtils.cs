@@ -60,7 +60,7 @@ public static class DbToApiObjectUtils
         ClassicTotalScore = score.ClassicTotalScore,
         LegacyTotalScore = score.LegacyTotalScore,
         PP = score.PP,
-        Rank = score.Rank,
+        Rank = score.ScoreRank?.Rank ?? score.Rank,
         IsConvert = score.IsConvert,
         IsLazerScore = score.IsLazerScore,
         IsPerfectCombo = score.IsPerfectCombo,

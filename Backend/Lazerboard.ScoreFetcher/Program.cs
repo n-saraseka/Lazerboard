@@ -18,7 +18,6 @@ using Lazerboard.ScoreFetcher.BackgroundServices.ScanServices;
 using Lazerboard.ScoreFetcher.BackgroundServices.UpdateServices;
 using Lazerboard.ScoreFetcher.Calculations;
 using Lazerboard.ScoreFetcher.Processing;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
@@ -37,6 +36,7 @@ var connectionString = new NpgsqlConnectionStringBuilder
     Database = dbConfig["Database"],
     Username = dbConfig["Username"],
     Password = dbConfig["Password"],
+    IncludeErrorDetail = true
 };
 
 builder.Services.AddDbContext<ScoreDataContext>(
@@ -60,6 +60,7 @@ builder.Services.AddScoped<ICountryRepository, CountryRepository>();
 builder.Services.AddScoped<IScoreRepository, ScoreRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUnlistedScoreRepository, UnlistedScoreRepository>();
+builder.Services.AddScoped<IScoreRankRepository, ScoreRankRepository>();
 builder.Services.AddScoped<IBeatmapsetScanLogRepository, BeatmapsetScanLogRepository>();
 builder.Services.AddScoped<IRemovedBeatmapsetRepository, RemovedBeatmapsetRepository>();
 builder.Services.AddScoped<IUserScanLogRepository, UserScanLogRepository>();

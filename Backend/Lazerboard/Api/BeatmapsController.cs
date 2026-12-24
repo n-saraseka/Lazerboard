@@ -31,7 +31,9 @@ public class BeatmapsController(IBeatmapRepository beatmapRepository,
         if (beatmap == null) return NotFound("Beatmap not found");
 
         var scores = await scoreRepository.GetByBeatmapIdWithUserDataAsync(id, mode, ct);
-        var apiScores = scores.Select(DbToApiObjectUtils.DbScoreToApiScore).ToList();
+        var apiScores = scores.Select(DbToApiObjectUtils.DbScoreToApiScore)
+            .OrderBy(s => s.Rank)
+            .ToList();
         
         return Ok(new ScoresResponse
         {

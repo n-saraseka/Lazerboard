@@ -13,7 +13,12 @@ namespace Lazerboard.ScoreFetcher.BackgroundServices.ScanServices;
 public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<BackpopulatorService> logger) : BackgroundService
 {
     private const int BatchSize = 15;
+    private const int ScoresBatchSize = 5000;
     private const int DelayBetweenBatches = 500;
+    private ulong _latestRankScoreId;
+    private ulong _latestUnlistedRankScoreId;
+    private bool _finishedCheckingUnlistedScores;
+    private bool _finishedCheckingScores;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -42,6 +47,14 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
             }
             elapsed = DateTime.UtcNow - startedAt;
             logger.Log(LogLevel.Information, "Added missing convert flags in {executionTime}", elapsed);
+
+            startedAt = DateTime.UtcNow;
+            while (await AddMissingScoreRanksAsync(stoppingToken))
+            {
+                await Task.Delay(DelayBetweenBatches, stoppingToken);
+            }
+            elapsed = DateTime.UtcNow - startedAt;
+            logger.Log(LogLevel.Information, "Added missing score ranks in {executionTime}", elapsed);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         { }
@@ -201,6 +214,122 @@ public class BackpopulatorService(IServiceProvider serviceProvider, ILogger<Back
             .ExecuteSqlAsync($"UPDATE scores s SET is_convert = (s.mode != v.mode) FROM unnest({batch.Select(kvp => kvp.Key)}::int[], {batch.Select(kvp => kvp.Value)}::mode[]) AS v(beatmap_id, mode) WHERE s.beatmap_id = v.beatmap_id", 
                 token);
         logger.Log(LogLevel.Information, "Added missing convert attributes to {scoreCount} scores", updatedScores);
+        return true;
+    }
+
+    private async Task<bool> AddMissingScoreRanksAsync(CancellationToken token)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var scoreRepo = scope.ServiceProvider.GetRequiredService<IScoreRepository>();
+        var unlistedScoreRepo = scope.ServiceProvider.GetRequiredService<IUnlistedScoreRepository>();
+        var scoreRanksRepo = scope.ServiceProvider.GetRequiredService<IScoreRankRepository>();
+
+        ulong minId = 0, maxId = 0, minUnlisted = 0, maxUnlisted = 0;
+
+        var scoresWithoutRankQuery = scoreRepo.GetDbContext()
+            .Set<Score>()
+            .FromSqlInterpolated($@"
+                SELECT s.* FROM scores s
+                WHERE NOT EXISTS (SELECT 1 FROM score_ranks sr WHERE sr.score_id = s.id)");
+        var unlistedScoresWithoutRankQuery = unlistedScoreRepo.GetDbContext()
+            .Set<UnlistedScore>()
+            .FromSqlInterpolated($@"
+                SELECT s0.* FROM unlisted_scores s0
+                WHERE NOT EXISTS (SELECT 1 FROM score_ranks sr WHERE sr.score_id = s0.id) AND NOT EXISTS(SELECT 1 from scores s1 WHERE s1.id = s0.id)");
+
+        if (_latestRankScoreId == 0 && _latestUnlistedRankScoreId == 0)
+        {
+            var minQuery = await scoresWithoutRankQuery
+                .MinAsync(s => (ulong?)s.Id, token);
+            _latestRankScoreId = minQuery ?? 0;
+        }
+
+        if (_latestUnlistedRankScoreId == 0 && !_finishedCheckingUnlistedScores)
+        {
+            var minQuery = await unlistedScoresWithoutRankQuery
+                .MinAsync(s => (ulong?)s.Id, token);
+            _latestUnlistedRankScoreId = minQuery ?? _latestUnlistedRankScoreId;
+        }
+
+        if (!_finishedCheckingScores)
+        {
+            var scoresWithoutRank = await scoresWithoutRankQuery
+                .Where(s => s.Id >= _latestRankScoreId)
+                .OrderBy(s => s.Id)
+                .Take(ScoresBatchSize)
+                .ToListAsync(token);
+            _finishedCheckingScores = scoresWithoutRank.Count < ScoresBatchSize;
+            _latestRankScoreId = scoresWithoutRank.Count > 0 ? scoresWithoutRank.Max(s => s.Id) : _latestRankScoreId;
+            
+            var ranksDict = scoresWithoutRank.ToDictionary(s => s.Id, s => s.Rank);
+        
+            try
+            {
+                await scoreRanksRepo.UpsertRanksAsync(ranksDict, token);
+            }
+            catch (DbUpdateException)
+            {
+                logger.Log(LogLevel.Critical, "Couldn't update ranks!");
+            }
+        
+            minId = scoresWithoutRank.Count > 0 ? scoresWithoutRank.Min(s => s.Id) : 0;
+            maxId = scoresWithoutRank.Count > 0 ? scoresWithoutRank.Max(s => s.Id) : 0;
+        }
+
+        if (!_finishedCheckingUnlistedScores)
+        {
+            var unlistedScoresWithoutRank = await unlistedScoresWithoutRankQuery
+                .Where(s => s.Id >= _latestUnlistedRankScoreId)
+                .OrderBy(s => s.Id)
+                .Take(ScoresBatchSize)
+                .ToListAsync(token);
+            _latestUnlistedRankScoreId = unlistedScoresWithoutRank.Count > 0 ? unlistedScoresWithoutRank.Max(s => s.Id) : _latestUnlistedRankScoreId;
+            
+            var newUnlistedScoresWithoutRank = unlistedScoresWithoutRank.Select(s =>
+            {
+                var score = new Score
+                {
+                    Id = s.Id,
+                    BeatmapId = s.BeatmapId,
+                    UserId = s.UserId,
+                    Date = s.Date,
+                    Grade = s.Grade,
+                    ModAcronyms = s.ModAcronyms,
+                    SpeedChange = s.SpeedChange,
+                    Accuracy = s.Accuracy,
+                    Combo = s.Combo,
+                    TotalScore = s.TotalScore,
+                    ClassicTotalScore = s.ClassicTotalScore,
+                    LegacyTotalScore = s.LegacyTotalScore,
+                    PP = s.PP,
+                    ScoreSource = s.ScoreSource,
+                    IsConvert = s.IsConvert,
+                    IsLazerScore = s.IsLazerScore,
+                    IsPerfectCombo = s.IsPerfectCombo,
+                    Statistics = s.Statistics
+                };
+                score.ScoreRank = new ScoreRank
+                {
+                    ScoreId = s.Id,
+                    Rank = null
+                };
+                return score;
+            }).ToList();
+        
+            scoreRepo.CreateBulk(newUnlistedScoresWithoutRank);
+            
+            minUnlisted = newUnlistedScoresWithoutRank.Count > 0 ? newUnlistedScoresWithoutRank.Min(s => s.Id) : 0;
+            maxUnlisted = newUnlistedScoresWithoutRank.Count > 0 ? newUnlistedScoresWithoutRank.Max(s => s.Id) : 0;
+            
+            _finishedCheckingUnlistedScores = newUnlistedScoresWithoutRank.Count < ScoresBatchSize;
+        }
+        
+        if (_finishedCheckingScores && _finishedCheckingUnlistedScores) return false;
+        
+        logger.Log(LogLevel.Information, @"Added missing ranks to scores between IDs {minId} and {maxId}
+                and unlisted scores between IDs {minUnlisted} and {maxUnlisted}", 
+            minId, maxId, minUnlisted, maxUnlisted);
+
         return true;
     }
 }

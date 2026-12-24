@@ -119,13 +119,16 @@ public class UsersController(IScoreRepository scoreRepository,
 
         if (scoresResponseCache is null)
         {
-            var query = FilterUtils.FilterScoreQuery(scoreRepository.GetByUserId(userId), clampedCommand);
+            var query = FilterUtils
+                .FilterScoreQuery(scoreRepository.GetByUserId(userId), clampedCommand);
             
             scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, amount, scoresPage);
             scoresResponseString = $"userscores-{userId}-{scoresQueryString}";
             
             query = query.Skip(scoresAmount * (scoresPage - 1)).Take(scoresAmount + 1);
-            var scores = await query.ToListAsync(ct);
+            var scores = await query
+                .Include(s => s.ScoreRank)
+                .ToListAsync(ct);
 
             var moreAvailable = scores.Count > scoresAmount;
             scores = scores.Take(scoresAmount).ToList();
@@ -205,7 +208,7 @@ public class UsersController(IScoreRepository scoreRepository,
             var query = FilterUtils.FilterScoreQuery(scoreRepository.GetByUserId(userId), clampedCommand);
             var relevantData = await query
                 .AsNoTracking()
-                .Select(s => new { s.Date, s.Rank, s.SpeedChange, s.Beatmap!.Difficulty })
+                .Select(s => new { s.Date, AdjacentRank = s.Rank, ScoreRank = s.ScoreRank!.Rank, s.SpeedChange, s.Beatmap!.Difficulty })
                 .ToListAsync(ct);
             
             // The score counts history
@@ -228,7 +231,7 @@ public class UsersController(IScoreRepository scoreRepository,
             .ToList();
             
             // The rank distribution
-            var ranks = relevantData.Select(d => d.Rank).ToList();
+            var ranks = relevantData.Select(d => d.AdjacentRank ?? d.ScoreRank).ToList();
             var ranksDict = new Dictionary<int, int>
             {
                 {1, ranks.Count(r => r <= 1)},

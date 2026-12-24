@@ -334,7 +334,7 @@ namespace OsuScoreStats.Migrations
                         .HasColumnType("real")
                         .HasColumnName("pp");
 
-                    b.Property<int>("Rank")
+                    b.Property<int?>("Rank")
                         .HasColumnType("integer")
                         .HasColumnName("rank");
 
@@ -421,6 +421,33 @@ namespace OsuScoreStats.Migrations
                     b.ToTable("scores", (string)null);
                 });
 
+            modelBuilder.Entity("Lazerboard.Data.Database.Entities.ScoreRank", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("Rank")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank");
+
+                    b.Property<decimal>("ScoreId")
+                        .HasColumnType("numeric(20,0)")
+                        .HasColumnName("score_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_score_ranks");
+
+                    b.HasIndex("ScoreId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_score_ranks_score_id");
+
+                    b.ToTable("score_ranks", (string)null);
+                });
+
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.UnlistedScore", b =>
                 {
                     b.Property<decimal>("Id")
@@ -481,7 +508,7 @@ namespace OsuScoreStats.Migrations
                         .HasColumnType("real")
                         .HasColumnName("pp");
 
-                    b.Property<int>("Rank")
+                    b.Property<int?>("Rank")
                         .HasColumnType("integer")
                         .HasColumnName("rank");
 
@@ -747,6 +774,18 @@ namespace OsuScoreStats.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Lazerboard.Data.Database.Entities.ScoreRank", b =>
+                {
+                    b.HasOne("Lazerboard.Data.Database.Entities.Score", "Score")
+                        .WithOne("ScoreRank")
+                        .HasForeignKey("Lazerboard.Data.Database.Entities.ScoreRank", "ScoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_score_ranks_scores_score_id");
+
+                    b.Navigation("Score");
+                });
+
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.UnlistedScore", b =>
                 {
                     b.HasOne("Lazerboard.Data.Database.Entities.Beatmap", "Beatmap")
@@ -819,6 +858,11 @@ namespace OsuScoreStats.Migrations
             modelBuilder.Entity("Lazerboard.Data.Database.Entities.Beatmapset", b =>
                 {
                     b.Navigation("Beatmaps");
+                });
+
+            modelBuilder.Entity("Lazerboard.Data.Database.Entities.Score", b =>
+                {
+                    b.Navigation("ScoreRank");
                 });
 #pragma warning restore 612, 618
         }

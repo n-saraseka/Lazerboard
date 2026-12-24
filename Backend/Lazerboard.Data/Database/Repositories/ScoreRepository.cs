@@ -19,15 +19,15 @@ public class ScoreRepository(ScoreDataContext db) : BaseRepository<Score, ulong>
         Set
             .AsNoTracking()
             .Where(s => s.BeatmapId == beatmapId && s.Mode == mode)
-            .OrderBy(s => s.Rank)
             .Include(s => s.User)
             .ThenInclude(u => u!.Country)
+            .Include(s => s.ScoreRank)
             .ToListAsync(cancellationToken);
 
     public Task<List<Score>> GetByBeatmapIdsAsync(IList<int> beatmapIds, CancellationToken cancellationToken) =>
         Set
-            .Where(s => beatmapIds.Any(id => id == s.BeatmapId))
             .AsNoTracking()
+            .Where(s => beatmapIds.Any(id => id == s.BeatmapId))
             .ToListAsync(cancellationToken);
 
     public Task<List<StrippedDownScore>> GetStrippedBeatmapScoresAsync(IList<int> beatmapIds, CancellationToken cancellationToken = default)
@@ -62,11 +62,18 @@ public class ScoreRepository(ScoreDataContext db) : BaseRepository<Score, ulong>
 
     public IQueryable<Score> GetByUserId(int userId) => Set
         .AsNoTracking()
-        .Where(s => s.UserId == userId);
+        .Where(s => s.UserId == userId)
+        .Include(s => s.ScoreRank);
     
     public IQueryable<Score> GetByUserIds(IList<int> userIds) => Set
         .AsNoTracking()
         .Where(s => userIds.Contains(s.UserId))
+        .Include(s => s.ScoreRank)
+        .OrderBy(s => s.Id);
+    
+    public IQueryable<Score> GetUnlistedByUserIds(IList<int> userIds) => Set
+        .AsNoTracking()
+        .Where(s => userIds.Contains(s.UserId) && s.ScoreRank!.Rank == null)
         .OrderBy(s => s.Id);
 
     public IQueryable<int> GetUserIdsFromScoresAfterDate(DateTime startTime, DateTime endTime) =>

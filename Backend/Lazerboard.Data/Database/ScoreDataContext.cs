@@ -10,6 +10,7 @@ public class ScoreDataContext(DbContextOptions<ScoreDataContext> options) : DbCo
     public DbSet<Beatmapset> Beatmapsets { get; set; }
     public DbSet<Country> Countries { get; set; }
     public DbSet<Score> Scores { get; set; }
+    public DbSet<ScoreRank> ScoreRanks { get; set; }
     public DbSet<UnlistedScore> UnlistedScores { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<BeatmapsetScanLog> BeatmapsetScanLogs { get; set; }
@@ -21,6 +22,7 @@ public class ScoreDataContext(DbContextOptions<ScoreDataContext> options) : DbCo
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new ScoreConfiguration());
+        modelBuilder.ApplyConfiguration(new ScoreRankConfiguration());
         modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new BeatmapConfiguration());
         modelBuilder.ApplyConfiguration(new BeatmapsetConfiguration());

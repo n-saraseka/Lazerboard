@@ -22,7 +22,8 @@ public class Score : IEntity<ulong>
     public long ClassicTotalScore { get; set; }
     public int? LegacyTotalScore { get; set; }
     public float? PP { get; set; }
-    public int Rank { get; set; }
+    public int? Rank { get; set; }
+    public ScoreRank? ScoreRank { get; set; }
     public ScoreSource ScoreSource { get; set; } = ScoreSource.ScoreFetcher;
     public bool? IsConvert { get; set; }
     public bool? IsLazerScore { get; set; }

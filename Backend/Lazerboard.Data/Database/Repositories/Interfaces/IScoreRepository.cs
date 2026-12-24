@@ -15,6 +15,7 @@ public interface IScoreRepository : IRepository<Score, ulong>
     Task<Score?> GetMaxFirehoseScoreAsync(CancellationToken cancellationToken);
     IQueryable<Score> GetByUserId(int userId);
     IQueryable<Score> GetByUserIds(IList<int> userIds);
+    IQueryable<Score> GetUnlistedByUserIds(IList<int> userIds);
     IQueryable<int> GetUserIdsFromScoresAfterDate(DateTime startTime, DateTime endTime);
     Task<DateTime> GetLatestScoreDateAsync(CancellationToken cancellationToken = default);
     Task<List<int>> GetBeatmapsIdsWithScoresAsync(IList<int> ids, CancellationToken ct = default);

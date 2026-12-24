@@ -11,7 +11,7 @@ namespace Lazerboard.ScoreFetcher.Processing;
 public class UserUtils(IUserRepository userRepository,
     IOsuApiFetcher osuApiFetcher,
     IScoreRepository scoreRepository,
-    IUnlistedScoreRepository unlistedScoreRepository,
+    IScoreRankRepository scoreRankRepository,
     IBeatmapUtils beatmapUtils,
     ILogger<IUserUtils> logger) : IUserUtils
 {
@@ -137,7 +137,7 @@ public class UserUtils(IUserRepository userRepository,
         for (var i = 0; i < userIds.Count; i += UserBatchSize)
         {
             var usersBatch = userIds.Skip(i).Take(UserBatchSize).ToList();
-            var scoresQuery = unlistedScoreRepository.GetByUserIds(usersBatch);
+            var scoresQuery = scoreRepository.GetUnlistedByUserIds(usersBatch);
             var scores = await scoresQuery.ToListAsync(stoppingToken);
             
             if (scores.Count > 0)
@@ -200,14 +200,15 @@ public class UserUtils(IUserRepository userRepository,
     /// <summary>
     /// Update score ranks on beatmaps that had scores reinstated
     /// </summary>
-    /// <param name="scores">A list of <see cref="UnlistedScore"/>s</param>
+    /// <param name="scores">A list of <see cref="Score"/>s</param>
     /// <param name="stoppingToken">A <see cref="CancellationToken"/></param>
     /// <returns>The reinstated scores count</returns>
-    private async Task<int> ReprocessReaddedBeatmapRanksAsync(List<UnlistedScore> scores, CancellationToken stoppingToken)
+    private async Task<int> ReprocessReaddedBeatmapRanksAsync(List<Score> scores, CancellationToken stoppingToken)
     {
         if (scores.Count == 0) return 0;
         
-        var beatmapIds = scores.Select(s => s.BeatmapId).Distinct().ToList();
+        var scoreIds = scores.Select(s => s.Id).ToList();
+        
         var beatmapModes = scores
             .GroupBy(s => s.BeatmapId)
             .OrderBy(s => s.Key)
@@ -222,14 +223,9 @@ public class UserUtils(IUserRepository userRepository,
             // We handle reinstating user scores inside the DataProcessor.
             await ReprocessBeatmapRanksAsync(leaderboardsBatch, stoppingToken);
         }
+
+        var scoreRanks = await scoreRankRepository.GetByScoreIDs(scoreIds, stoppingToken);
         
-        var existingScores = await scoreRepository.GetByBeatmapIdsAsync(beatmapIds, stoppingToken);
-        var existingScoreIds = existingScores.Select(s => s.Id).ToList();
-        
-        var unlistedScoresThatWereReinstated = scores.Where(s => existingScoreIds.Contains(s.Id)).ToList();
-        unlistedScoreRepository.DeleteBulk(unlistedScoresThatWereReinstated);
-        await unlistedScoreRepository.SaveChangesAsync(stoppingToken);
-        
-        return unlistedScoresThatWereReinstated.Count;
+        return scoreRanks.Count(s => s.Rank != null);
     }
 }

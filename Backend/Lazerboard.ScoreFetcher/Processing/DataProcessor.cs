@@ -5,6 +5,7 @@ using Lazerboard.Data.Database.Entities.Enums;
 using Lazerboard.Data.Database.Repositories.Interfaces;
 using Lazerboard.Data.OsuEntities.OsuApiEntities;
 using Lazerboard.Data.OsuEntities.OsuEntityToDtoService;
+using Microsoft.EntityFrameworkCore;
 
 namespace Lazerboard.ScoreFetcher.Processing;
 
@@ -13,7 +14,7 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
     ICountryRepository countryRepository,
     IUserRepository userRepository,
     IScoreRepository scoreRepository,
-    IUnlistedScoreRepository unlistedScoreRepository,
+    IScoreRankRepository scoreRankRepository,
     IOsuEntityToDtoService entityToDtoService,
     ILogger<IDataProcessor> logger): IDataProcessor
 {
@@ -227,6 +228,9 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
         var updatedCount = 0;
         var createdCount = 0;
         var deletedCount = 0;
+        var unlistedCount = 0;
+        
+        var scoresToUpdate = new List<Score>();
         
         foreach (var group in groupedScores)
         {
@@ -245,14 +249,15 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
             
             if (matchingGroup == null)
             {
-                groupScores = groupScores.Select((s, i) =>
-                {
-                    s.Rank = i + 1;
-                    return s;
-                }).ToList();
+                groupScores = groupScores
+                    .OrderByDescending(s => s.TotalScore)
+                    .ThenBy(s => s.Date)
+                    .ToList();
+                
                 // This is to prevent edge cases where there are somehow more than 100 scores per mode and combination,
                 // even though there were none before. We can't verify scores ranked above 100.
-                groupScores = groupScores.Where(s => s.Rank <= 100).ToList();
+                scoresToUpdate = groupScores.Where((s, i) => i + 1 <= 100).ToList();
+                
                 scoreRepository.CreateBulk(groupScores);
                 createdCount += groupScores.Count;
             }
@@ -277,34 +282,16 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                 
                 // This branch of logic is only relevant for leaderboard rescans.
                 // An old score may have been removed from the top 100 leaderboard between scans
-                // due to the user getting restricted or for other reasons. If that happens, we should remove it.
+                // due to the user getting restricted or for other reasons. If that happens, we should unlist it.
                 if (source == ScoreSource.LeaderboardScan)
                 {
-                    var removedScores = beatmapScores.Where(s => !groupIds.Contains(s.Id)).ToList();
-                    if (removedScores.Count > 0)
+                    var scoresToUnlist = beatmapScores.Where(s => !groupIds.Contains(s.Id)).ToList();
+                    if (scoresToUnlist.Count > 0)
                     {
-                        var removedScoreIds = removedScores.Select(s => s.Id).Distinct().ToList();
-                        
-                        scoreRepository.DeleteBulk(removedScores);
-                        deletedCount += removedScores.Count;
-                        
-                        // If a score has all the necessary data, it doesn't get removed completely,
-                        // but rather becomes unlisted. It may get restored if the user is unrestricted
-                        var scoresWithNullData = GetScoreIdsWithNullData(removedScores);
-                        var scoresToUnlist = removedScores
-                            .Where(s => !scoresWithNullData.Contains(s.Id))
-                            .Select(GetUnlistedScoreFromScore)
-                            .ToList();
-                        var existingUnlistedScores = await unlistedScoreRepository.GetBulkAsync(scoresToUnlist.Select(s => s.Id), ct);
-                        var existingScoreIds = existingUnlistedScores.Select(s => s.Id).ToList();
-                        var newScoresToUnlist = scoresToUnlist.Where(s => !existingScoreIds.Contains(s.Id)).ToList();
-                        if (newScoresToUnlist.Count > 0)
-                        {
-                            unlistedScoreRepository.CreateBulk(newScoresToUnlist);
-                            logger.Log(LogLevel.Information, "Unlisted {unlistedCount} scores", newScoresToUnlist.Count);
-                        }
-                        
-                        beatmapScores = beatmapScores.Where(s => !removedScoreIds.Contains(s.Id)).ToList();
+                        var unlistedIds = scoresToUnlist.Select(s => s.Id).ToList();
+                        var unlistedRanks = await UnlistScoresAsync(scoresToUnlist, ct);
+                        unlistedCount += unlistedRanks.Count;
+                        beatmapScores = beatmapScores.Where(s => !unlistedIds.Contains(s.Id)).ToList();
                     }
                 }
 
@@ -336,7 +323,11 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                         }
                     }
                 }
-                scoreRepository.DeleteBulk(personalBestsForRemoval);
+
+                if (personalBestsForRemoval.Count > 0)
+                {
+                    scoreRepository.DeleteBulk(personalBestsForRemoval);
+                }
                 beatmapScores = beatmapScores.Where(s => !personalBestsForRemoval.Select(pb => pb.Id).Contains(s.Id)).ToList();
                 deletedCount += personalBestsForRemoval.Count;
                 
@@ -354,18 +345,13 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                 
                 var merged = newScores
                     .Concat(oldScores)
-                    .OrderByDescending(b => b.TotalScore)
-                    .ThenBy(b => b.Date)
-                    .Select((s, i) =>
-                    {
-                        s.Rank = i + 1;
-                        return s;
-                    })
+                    .OrderByDescending(s => s.TotalScore)
+                    .ThenBy(s => s.Date)
                     .ToList();
 
                 // We remove any scores that land outside the top 100.
                 // That's done to save up on storage. It's going to get really bad on new maps in the long run
-                var scoresOutsideOfBuffer = merged.Where(s => s.Rank > 100).ToList();
+                var scoresOutsideOfBuffer = merged.Where((s, i) => i + 1 > 100).ToList();
                 
                 if (scoresOutsideOfBuffer.Count > 0)
                 {
@@ -377,6 +363,7 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                     // This is pretty ugly and excessive, but you never know.
                     oldScores = oldScores.Where(s => !scoreIds.Contains(s.Id)).ToList();
                     newScores = newScores.Where(s => !scoreIds.Contains(s.Id)).ToList();
+                    scoresToUpdate = merged.Where(s => !scoreIds.Contains(s.Id)).ToList();
                     
                     deletedCount += oldScoresOutsideTop100.Count;
                 }
@@ -399,58 +386,93 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
         try
         {
             await scoreRepository.SaveChangesAsync(ct);
+            await ProcessScoreRanksAsync(scoresToUpdate, ct);
 
-            logger.Log(LogLevel.Information, "New scores: {createdCount}; Updated scores: {updatedCount}; Deleted scores: {deletedCount}", 
-                createdCount, updatedCount, deletedCount);
+            logger.Log(LogLevel.Information, "New scores: {createdCount}; Updated scores: {updatedCount}; Unlisted scores: {unlistedCount}, Deleted scores: {deletedCount}", 
+                createdCount, updatedCount, unlistedCount, deletedCount);
 
             return createdCount;
         }
-        catch (NpgsqlException exception)
+        catch (DbUpdateException ex)
         {
-            logger.Log(LogLevel.Error, exception, "Couldn't process scores! Scores: {@scores}", scores);
-            return 0;
+            var addedRanks = scoreRepository.GetDbContext().ChangeTracker.Entries<ScoreRank>()
+                .Where(e => e.State == EntityState.Added)
+                .Select(e => new { e.Entity.ScoreId, e.Entity.Rank })
+                .ToList();
+
+            var addedScores = scoreRepository.GetDbContext().ChangeTracker.Entries<Score>()
+                .Where(e => e.State == EntityState.Added)
+                .Select(e => e.Entity.Id)
+                .ToList();
+
+            logger.Log(LogLevel.Error, ex, 
+                "Couldn't process scores! Added ScoreRanks: {@addedRanks}, Added Scores: {@addedScores}",
+                addedRanks, addedScores);
+            throw;
         }
     }
 
     /// <summary>
-    /// Get score IDs with null new column data
+    /// Unlist scores by nullifying their rank
     /// </summary>
-    /// <param name="scores">List of <see cref="Score"/>s</param>
-    /// <returns>List of <see cref="Score"/> IDs</returns>
-    private List<ulong> GetScoreIdsWithNullData(IList<Score> scores) =>
-        scores.Where(s =>
-                s.IsConvert == null || s.IsLazerScore == null || s.Statistics == null || s.IsPerfectCombo == null)
-            .Select(s => s.Id)
-            .ToList();
+    /// <param name="scores">A list of scores to unlist</param>
+    /// <param name="ct">A <see cref="CancellationToken"/></param>
+    /// <returns>The <see cref="ScoreRank"/>s</returns>
+    private async Task<List<ScoreRank>> UnlistScoresAsync(IList<Score> scores, CancellationToken ct)
+    {
+        var scoreIds = scores.Select(s => s.Id).ToList();
+        var existingRanks = await scoreRankRepository.GetByScoreIDs(scoreIds, ct);
+
+        if (existingRanks.Count == 0) return [];
+        
+        var ranks = existingRanks.ToDictionary(s => s.ScoreId, s => (int?)null);
+        return await AssignRanksToScoresAsync(ranks, ct);
+    }
+    
+    /// <summary>
+    /// Order scores and process their ranks
+    /// </summary>
+    /// <param name="scores">The <see cref="Score"/>s to process ranks for</param>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/></param>
+    /// <returns>The <see cref="ScoreRank"/>s</returns>
+    private async Task ProcessScoreRanksAsync(IList<Score> scores, CancellationToken cancellationToken = default)
+    {
+        var ranks = scores
+            .Select((s, i) => new { s.Id, Rank = i + 1 })
+            .ToDictionary(r => r.Id, r => (int?)r.Rank);
+
+        await AssignRanksToScoresAsync(ranks, cancellationToken);
+    }
 
     /// <summary>
-    /// Get a <see cref="UnlistedScore"/> from <see cref="Score"/> data
+    /// Assign ranks to scores in the change tracker
     /// </summary>
-    /// <param name="score">The <see cref="Score"/></param>
-    /// <returns>The corresponding <see cref="UnlistedScore"/></returns>
-    private UnlistedScore GetUnlistedScoreFromScore(Score score) => new UnlistedScore
+    /// <param name="scoreToRanks">A dictionary of score IDs with their respective new ranks</param>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/></param>
+    /// <returns>A list of <see cref="ScoreRank"/> objects</returns>
+    private async Task<List<ScoreRank>> AssignRanksToScoresAsync(Dictionary<ulong, int?> scoreToRanks, CancellationToken cancellationToken = default)
     {
-        Id = score.Id,
-        Date = score.Date,
-        Mode = score.Mode,
-        BeatmapId = score.BeatmapId,
-        UserId = score.UserId,
-        Grade = score.Grade,
-        ModAcronyms = score.ModAcronyms,
-        SpeedChange = score.SpeedChange,
-        Accuracy = score.Accuracy,
-        Combo = score.Combo,
-        TotalScore = score.TotalScore,
-        ClassicTotalScore = score.ClassicTotalScore,
-        LegacyTotalScore = score.LegacyTotalScore,
-        PP = score.PP,
-        Rank = score.Rank,
-        ScoreSource = score.ScoreSource,
-        IsConvert = score.IsConvert,
-        IsLazerScore = score.IsLazerScore,
-        IsPerfectCombo = score.IsPerfectCombo,
-        Statistics = score.Statistics
-    };
+        var scoreIds = scoreToRanks.Keys.ToList();
+        
+        var existingRanks = await scoreRankRepository.GetByScoreIDs(scoreIds, cancellationToken);
+        var existingIds = existingRanks.Select(r => r.ScoreId).ToList();
+        
+        existingRanks = existingRanks.Select(r =>
+        {
+            r.Rank = scoreToRanks[r.ScoreId];
+            return r;
+        }).ToList();
+
+        var newRanks = scoreToRanks.Where(kvp => !existingIds.Contains(kvp.Key)).Select(kvp => new ScoreRank()
+        {
+            ScoreId = kvp.Key,
+            Rank = kvp.Value
+        }).ToList();
+
+        await scoreRankRepository.UpsertRanksAsync(scoreToRanks, cancellationToken);
+        
+        return existingRanks.Concat(newRanks).ToList();
+    }
     
     /// <summary>
     /// Get max beatmapset ID from the database

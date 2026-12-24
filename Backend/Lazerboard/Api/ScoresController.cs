@@ -80,7 +80,7 @@ public class ScoresController(IScoreRepository scoreRepository,
         }
         
         var query = scoreRepository.GetAll();
-        query = FilterUtils.FilterScoreQuery(query, clampedCommand);
+        query = FilterUtils.FilterScoreQuery(query, clampedCommand).Include(s => s.ScoreRank);
             
         scoresQueryString = ResponseCachingUtils.GetScoreQueryKeyForCache(commandHash, amount, scoresPage);
         scoresResponseString = $"globalscores-{scoresQueryString}";

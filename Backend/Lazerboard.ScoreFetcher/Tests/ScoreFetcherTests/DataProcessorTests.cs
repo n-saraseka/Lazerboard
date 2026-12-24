@@ -20,7 +20,7 @@ public class DataProcessorTests
     private Mock<ICountryRepository> _countryRepository;
     private Mock<IUserRepository> _userRepository;
     private Mock<IScoreRepository> _scoreRepository;
-    private Mock<IUnlistedScoreRepository> _unlistedScoreRepository;
+    private Mock<IScoreRankRepository> _scoreRankRepository;
     private Mock<IOsuEntityToDtoService> _osuEntityToDtoService;
     private Mock<ILogger<IDataProcessor>> _logger;
 
@@ -32,7 +32,7 @@ public class DataProcessorTests
         _countryRepository = new();
         _userRepository = new();
         _scoreRepository = new();
-        _unlistedScoreRepository = new();
+        _scoreRankRepository = new();
         _osuEntityToDtoService = new();
         _logger = new Mock<ILogger<IDataProcessor>>();
         _dataProcessor = new DataProcessor(_beatmapsetRepository.Object, 
@@ -40,7 +40,7 @@ public class DataProcessorTests
             _countryRepository.Object, 
             _userRepository.Object, 
             _scoreRepository.Object,
-            _unlistedScoreRepository.Object,
+            _scoreRankRepository.Object,
             _osuEntityToDtoService.Object,
             _logger.Object);
     }
@@ -227,12 +227,13 @@ public class DataProcessorTests
         var dbData = new List<Score>();
         var modeData = new Dictionary<int, Mode>();
         modeData[1] = Mode.Osu;
-        var significantScores = data.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => true);
         
         _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _scoreRankRepository.Setup(r => r.GetByScoreIDs(It.IsAny<IList<ulong>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -251,78 +252,6 @@ public class DataProcessorTests
         _scoreRepository.Verify(r => r.CreateBulk(It.Is<IEnumerable<Score>>(dtos => 
             dtos.Count() == 2 &&
             dtos.All(d => d.Id == 1 || d.Id == 2))), Times.Once);
-    }
-    
-    [Test]
-    public async Task ProcessScoresAsync_NoPreviousScores_RanksAreSavedProperly()
-    {
-        // Arrange
-        var data = new List<APIScore>
-        {
-            new APIScore
-            {
-                Id = 1,
-                BeatmapId = 1,
-                UserId = 1,
-                TotalScore = 100,
-                Date = new DateTime(2020, 1, 1),
-                Mode = Mode.Osu
-            },
-            new APIScore
-            {
-                Id = 2,
-                BeatmapId = 1,
-                UserId = 2,
-                TotalScore = 100,
-                Date = new DateTime(2020, 2, 1),
-                Mode = Mode.Osu
-            },
-            new APIScore
-            {
-                Id = 3,
-                BeatmapId = 1,
-                UserId = 3,
-                TotalScore = 50,
-                Date = new DateTime(2020, 3, 1),
-                Mode = Mode.Osu
-            }
-        };
-
-        var dbData = new List<Score>();
-
-        var scoreRanks = new Dictionary<ulong, int>
-        {
-            { 1, 1 },
-            { 2, 2 },
-            { 3, 3 }
-        };
-        
-        var modeData = new Dictionary<int, Mode>();
-        modeData[1] = Mode.Osu;
-        var significantScores = data.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => true);
-        
-        _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
-            .ReturnsAsync(dbData);
-        _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
-            .ReturnsAsync(modeData);
-        _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
-            .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
-            {
-                Id = api.Id,
-                BeatmapId = api.BeatmapId,
-                TotalScore = api.TotalScore,
-                Date = api.Date,
-                ScoreSource = source,
-                IsConvert = api.Mode != mode
-            });
-
-        // Act
-        await _dataProcessor.ProcessScoresAsync(data, ScoreSource.ScoreFetcher, CancellationToken.None);
-        
-        // Assert
-        _scoreRepository.Verify(r => r.CreateBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 3 &&
-            dtos.All(d => d.Rank == scoreRanks[d.Id]))), Times.Once);
     }
     
     [Test]
@@ -347,12 +276,13 @@ public class DataProcessorTests
         var dbData = new List<Score>();
         var modeData = new Dictionary<int, Mode>();
         modeData[1] = Mode.Osu;
-        var significantScores = data.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => true);
         
         _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _scoreRankRepository.Setup(r => r.GetByScoreIDs(It.IsAny<IList<ulong>>(), CancellationToken.None))
+            .ReturnsAsync([]);
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -372,116 +302,6 @@ public class DataProcessorTests
         // Assert
         _scoreRepository.Verify(r => r.CreateBulk(It.Is<IEnumerable<Score>>(dtos => 
             dtos.Count() == 100)), Times.Once);
-    }
-    
-    [Test]
-    public async Task ProcessScoresAsync_PreviousScoresExist_RanksAreSavedProperly()
-    {
-        // Arrange
-        var data = new List<APIScore>
-        {
-            new APIScore
-            {
-                Id = 4,
-                BeatmapId = 1,
-                UserId = 1,
-                TotalScore = 200,
-                Date = new DateTime(2020, 1, 1),
-                Mode = Mode.Osu
-            },
-            new APIScore
-            {
-                Id = 5,
-                BeatmapId = 1,
-                UserId = 2,
-                TotalScore = 200,
-                Date = new DateTime(2020, 2, 1),
-                Mode = Mode.Osu
-            },
-            new APIScore
-            {
-                Id = 6,
-                BeatmapId = 1,
-                UserId = 3,
-                TotalScore = 150,
-                Date = new DateTime(2020, 3, 1),
-                Mode = Mode.Osu
-            }
-        };
-
-        var dbData = new List<Score>
-        {
-            new Score
-            {
-                Id = 1,
-                BeatmapId = 1,
-                UserId = 4,
-                TotalScore = 100,
-                Date = new DateTime(2020, 3, 1),
-                Rank = 1,
-                Mode = Mode.Osu
-            },
-            new Score
-            {
-                Id = 2,
-                BeatmapId = 1,
-                UserId = 5,
-                TotalScore = 100,
-                Date = new DateTime(2020, 4, 1),
-                Rank = 2,
-                Mode = Mode.Osu
-            },
-            new Score
-            {
-                Id = 3,
-                BeatmapId = 1,
-                UserId = 6,
-                TotalScore = 50,
-                Date = new DateTime(2020, 5, 1),
-                Rank = 3,
-                Mode = Mode.Osu
-            }
-        };
-
-        var scoreRanks = new Dictionary<ulong, int>
-        {
-            { 4, 1 },
-            { 5, 2 },
-            { 6, 3 },
-            { 1, 4 },
-            { 2, 5 },
-            { 3, 6 }
-        };
-        
-        var modeData = new Dictionary<int, Mode>();
-        modeData[1] = Mode.Osu;
-        var significantScores = data.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => true);
-        
-        _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
-            .ReturnsAsync(dbData);
-        _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
-            .ReturnsAsync(modeData);
-        _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
-            .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
-            {
-                Id = api.Id,
-                BeatmapId = api.BeatmapId,
-                TotalScore = api.TotalScore,
-                Date = api.Date,
-                ScoreSource = source,
-                IsConvert = api.Mode != mode
-            });
-
-        // Act
-        await _dataProcessor.ProcessScoresAsync(data, ScoreSource.ScoreFetcher, CancellationToken.None);
-        
-        // Assert
-        _scoreRepository.Verify(r => r.CreateBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 3 &&
-            dtos.All(d => d.Rank == scoreRanks[d.Id]))), Times.Once);
-        _scoreRepository.Verify(r => r.UpdateBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 3 &&
-            dtos.All(d => d.Rank == scoreRanks[d.Id]))), Times.Once);
     }
     
     [Test]
@@ -538,14 +358,26 @@ public class DataProcessorTests
         
         dbData.AddRange(copy);
         
+        ulong[] deletedIds = [10, 11, 12];
+        
+        var ranksData = dbData
+            .OrderByDescending(s => s.TotalScore)
+            .ThenBy(s => s.Date)
+            .Select((s, i) => new ScoreRank
+        {
+            ScoreId = s.Id,
+            Rank = i + 1
+        }).ToList();
+        
         var modeData = new Dictionary<int, Mode>();
         modeData[1] = Mode.Osu;
-        var significantScores = data.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => true);
         
         _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(dbData);
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        _scoreRankRepository.Setup(r => r.GetByScoreIDs(It.IsAny<IList<ulong>>(), CancellationToken.None))
+            .ReturnsAsync(ranksData.Where(r => !deletedIds.Contains(r.ScoreId)).ToList());
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -569,12 +401,7 @@ public class DataProcessorTests
             { 5, 2 },
             { 6, 3 },
         };
-
-        ulong[] deletedIds = [10, 11, 12];
         
-        _scoreRepository.Verify(r => r.CreateBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 3 &&
-            dtos.All(d => d.Rank == scoreRanks[d.Id]))), Times.Once);
         _scoreRepository.Verify(r => r.DeleteBulk(It.Is<IEnumerable<Score>>(dtos =>
                 dtos.Count() == 6 
                 && dtos.All(d => deletedIds.Contains(d.Id)))), Times.Once);
@@ -637,14 +464,63 @@ public class DataProcessorTests
             Date = new DateTime(2019, 1, 1),
             Mode = Mode.Osu
         });
+
+        var ranksDataOsu = dbData
+            .Where(s => s.Mode == Mode.Osu)
+            .OrderByDescending(s => s.TotalScore)
+            .ThenBy(s => s.Date)
+            .Select((s, i) => new ScoreRank()
+        {
+            ScoreId = s.Id,
+            Rank = i + 1
+        }).ToList();
+        
+        var idsOsu = 
+            dbData
+                .Where(s => s.Mode == Mode.Osu)
+                .Select(s => s.Id)
+                .Concat(data
+                    .Where(s => s.Mode == Mode.Osu)
+                    .Select(s => s.Id))
+                .ToList();
+        
+        var ranksDataMania = dbData
+            .Where(s => s.Mode == Mode.Mania)
+            .OrderByDescending(s => s.TotalScore)
+            .ThenBy(s => s.Date)
+            .Select((s, i) => new ScoreRank()
+            {
+                ScoreId = s.Id,
+                Rank = i + 1
+            }).ToList();
+        
+        var idsMania = 
+            dbData
+                .Where(s => s.Mode == Mode.Mania)
+                .Select(s => s.Id)
+                .Concat(data
+                    .Where(s => s.Mode == Mode.Mania)
+                    .Select(s => s.Id))
+                .ToList();
+        
         var modeData = new Dictionary<int, Mode>();
         modeData[1] = Mode.Osu;
-        var significantScores = data.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => true);
+        ulong[] deletedIds = [1, 2, 3];
         
         _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(dbData);
+        
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        
+        _scoreRankRepository.Setup(r => r.GetByScoreIDs(It.Is<IList<ulong>>(ids => ids.Any(id => idsOsu.Contains(id))), 
+                CancellationToken.None))
+            .ReturnsAsync(ranksDataOsu.Where(r => !deletedIds.Contains(r.ScoreId)).ToList());
+        
+        _scoreRankRepository.Setup(r => r.GetByScoreIDs(It.Is<IList<ulong>>(ids => ids.Any(id => idsMania.Contains(id))), 
+                CancellationToken.None))
+            .ReturnsAsync(ranksDataMania.Where(r => !deletedIds.Contains(r.ScoreId)).ToList());
+        
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -662,112 +538,10 @@ public class DataProcessorTests
         await _dataProcessor.ProcessScoresAsync(data, ScoreSource.ScoreFetcher, CancellationToken.None);
         
         // Assert
-        ulong[] deletedIds = [1, 2, 3];
         _scoreRepository.Verify(r => r.DeleteBulk(It.Is<IEnumerable<Score>>(dtos =>
             dtos.All(d => deletedIds.Contains(d.Id)))), Times.Exactly(2));
         _scoreRepository.Verify(r => r.DeleteBulk(It.Is<IEnumerable<Score>>(dtos =>
             dtos.Any(d => d.Id == 4))), Times.Never);
-    } 
-    
-    [Test]
-    public async Task ProcessScoresAsync_ScoreWasRemovedBetweenLeaderboardScans_HasNullData_RemovedCompletely()
-    {
-        // Arrange
-        var data = new List<APIScore>
-        {
-            new APIScore
-            {
-                Id = 2,
-                BeatmapId = 1,
-                UserId = 4,
-                TotalScore = 100,
-                Date = new DateTime(2020, 4, 1),
-                Mode = Mode.Osu
-            },
-            new APIScore
-            {
-                Id = 3,
-                BeatmapId = 1,
-                UserId = 5,
-                TotalScore = 50,
-                Date = new DateTime(2020, 5, 1),
-                Mode = Mode.Osu
-            }
-        };
-
-        var dbData = new List<Score>
-        {
-            new Score
-            {
-                Id = 1,
-                BeatmapId = 1,
-                UserId = 4,
-                TotalScore = 100,
-                Date = new DateTime(2020, 3, 1),
-                Rank = 1,
-                Mode = Mode.Osu
-            },
-            new Score
-            {
-                Id = 2,
-                BeatmapId = 1,
-                UserId = 5,
-                TotalScore = 100,
-                Date = new DateTime(2020, 4, 1),
-                Rank = 2,
-                Mode = Mode.Osu
-            },
-            new Score
-            {
-                Id = 3,
-                BeatmapId = 1,
-                UserId = 6,
-                TotalScore = 50,
-                Date = new DateTime(2020, 5, 1),
-                Rank = 3,
-                Mode = Mode.Osu
-            }
-        };
-
-        var scoreRanks = new Dictionary<ulong, int>
-        {
-            { 2, 1 },
-            { 3, 2 }
-        };
-        ulong[] removedScoreIds = [1];
-        
-        var modeData = new Dictionary<int, Mode>();
-        modeData[1] = Mode.Osu;
-        var significantScores = data.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => true);
-        
-        _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
-            .ReturnsAsync(dbData);
-        _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
-            .ReturnsAsync(modeData);
-        _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
-            .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
-            {
-                Id = api.Id,
-                BeatmapId = api.BeatmapId,
-                TotalScore = api.TotalScore,
-                Date = api.Date,
-                ScoreSource = source,
-                IsConvert = api.Mode != mode
-            });
-        _unlistedScoreRepository.Setup(s => s.GetBulkAsync(It.IsAny<IEnumerable<ulong>>(), CancellationToken.None))
-            .ReturnsAsync([]);
-
-        // Act
-        await _dataProcessor.ProcessScoresAsync(data, ScoreSource.LeaderboardScan, CancellationToken.None);
-        
-        // Assert
-        _scoreRepository.Verify(r => r.UpdateBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 2 &&
-            dtos.All(d => d.Rank == scoreRanks[d.Id]))), Times.Once);
-        _scoreRepository.Verify(r => r.DeleteBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 1 &&
-            dtos.All(d => removedScoreIds.Contains(d.Id)))), Times.Once);
-        _unlistedScoreRepository.Verify(r => r.CreateBulk(It.IsAny<IEnumerable<UnlistedScore>>()), Times.Never);
     }
     
     [Test]
@@ -834,8 +608,9 @@ public class DataProcessorTests
             }
         };
 
-        var scoreRanks = new Dictionary<ulong, int>
+        var scoreRanks = new Dictionary<ulong, int?>
         {
+            {1, null},
             { 2, 1 },
             { 3, 2 }
         };
@@ -843,12 +618,22 @@ public class DataProcessorTests
         
         var modeData = new Dictionary<int, Mode>();
         modeData[1] = Mode.Osu;
-        var significantScores = data.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => true);
+        
+        var ranksData = dbData
+            .OrderByDescending(s => s.TotalScore)
+            .ThenBy(s => s.Date)
+            .Select((s, i) => new ScoreRank
+            {
+                ScoreId = s.Id,
+                Rank = i + 1
+            }).ToList();
         
         _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(dbData);
+        
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {
@@ -859,127 +644,21 @@ public class DataProcessorTests
                 ScoreSource = source,
                 IsConvert = api.Mode != mode
             });
-        _unlistedScoreRepository.Setup(s => s.GetBulkAsync(It.IsAny<IEnumerable<ulong>>(), CancellationToken.None))
-            .ReturnsAsync([]);
+        
+        _scoreRankRepository.Setup(r => r.GetByScoreIDs(It.Is<IList<ulong>>(ids => 
+                    ids.All(id => removedScoreIds.Contains(id))), CancellationToken.None))
+            .ReturnsAsync(ranksData.Where(r => removedScoreIds.Contains(r.ScoreId)).ToList());
+        
+        _scoreRankRepository.Setup(r => r.GetByScoreIDs(It.Is<IList<ulong>>(ids => 
+                ids.Any(id => !removedScoreIds.Contains(id))), CancellationToken.None))
+            .ReturnsAsync(ranksData.Where(r => !removedScoreIds.Contains(r.ScoreId)).ToList());
 
         // Act
         await _dataProcessor.ProcessScoresAsync(data, ScoreSource.LeaderboardScan, CancellationToken.None);
         
         // Assert
-        _scoreRepository.Verify(r => r.UpdateBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 2 &&
-            dtos.All(d => d.Rank == scoreRanks[d.Id]))), Times.Once);
-        _scoreRepository.Verify(r => r.DeleteBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 1 &&
-            dtos.All(d => removedScoreIds.Contains(d.Id)))), Times.Once);
-        _unlistedScoreRepository.Verify(r => r.CreateBulk(It.IsAny<IEnumerable<UnlistedScore>>()), Times.Once);
-    }
-    
-    [Test]
-    public async Task ProcessScoresAsync_ScoreWasRemovedBetweenLeaderboardScans_IsUnlistedAlready_DoesntGetAddedAgain()
-    {
-        // Arrange
-        var data = new List<APIScore>
-        {
-            new APIScore
-            {
-                Id = 2,
-                BeatmapId = 1,
-                UserId = 4,
-                TotalScore = 100,
-                Date = new DateTime(2020, 4, 1),
-                Mode = Mode.Osu
-            },
-            new APIScore
-            {
-                Id = 3,
-                BeatmapId = 1,
-                UserId = 5,
-                TotalScore = 50,
-                Date = new DateTime(2020, 5, 1),
-                Mode = Mode.Osu
-            }
-        };
-
-        var dbData = new List<Score>
-        {
-            new Score
-            {
-                Id = 1,
-                BeatmapId = 1,
-                UserId = 4,
-                TotalScore = 100,
-                Date = new DateTime(2020, 3, 1),
-                Rank = 1,
-                Mode = Mode.Osu,
-                IsConvert = false,
-                IsLazerScore = true,
-                IsPerfectCombo = true,
-                Statistics = new()
-            },
-            new Score
-            {
-                Id = 2,
-                BeatmapId = 1,
-                UserId = 5,
-                TotalScore = 100,
-                Date = new DateTime(2020, 4, 1),
-                Rank = 2,
-                Mode = Mode.Osu
-            },
-            new Score
-            {
-                Id = 3,
-                BeatmapId = 1,
-                UserId = 6,
-                TotalScore = 50,
-                Date = new DateTime(2020, 5, 1),
-                Rank = 3,
-                Mode = Mode.Osu
-            }
-        };
-
-        var scoreRanks = new Dictionary<ulong, int>
-        {
-            { 2, 1 },
-            { 3, 2 }
-        };
-        ulong[] removedScoreIds = [1];
-        
-        var modeData = new Dictionary<int, Mode>();
-        modeData[1] = Mode.Osu;
-        
-        _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
-            .ReturnsAsync(dbData);
-        _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
-            .ReturnsAsync(modeData);
-        _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
-            .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
-            {
-                Id = api.Id,
-                BeatmapId = api.BeatmapId,
-                TotalScore = api.TotalScore,
-                Date = api.Date,
-                ScoreSource = source,
-                IsConvert = api.Mode != mode
-            });
-        _unlistedScoreRepository.Setup(s => s.GetBulkAsync(It.IsAny<IEnumerable<ulong>>(), CancellationToken.None))
-            .ReturnsAsync([new UnlistedScore
-            {
-                Id = 1
-            }]);
-
-        // Act
-        await _dataProcessor.ProcessScoresAsync(data, ScoreSource.LeaderboardScan, CancellationToken.None);
-        
-        // Assert
-        _scoreRepository.Verify(r => r.UpdateBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 2 &&
-            dtos.All(d => d.Rank == scoreRanks[d.Id]))), Times.Once);
-        _scoreRepository.Verify(r => r.DeleteBulk(It.Is<IEnumerable<Score>>(dtos => 
-            dtos.Count() == 1 &&
-            dtos.All(d => removedScoreIds.Contains(d.Id)))), Times.Once);
-        _unlistedScoreRepository.Verify(r => r.CreateBulk(It.IsAny<IEnumerable<UnlistedScore>>()), Times.Never);
+        _scoreRankRepository.Verify(r => r.UpdateBulk(It.Is<IEnumerable<ScoreRank>>(dtos => 
+            dtos.All(d => d.Rank == scoreRanks[d.ScoreId]))), Times.Exactly(2));
     }
 
     [Test]
@@ -1020,6 +699,15 @@ public class DataProcessorTests
         var modeData = new Dictionary<int, Mode>();
         modeData[1] = Mode.Osu;
         
+        var ranksData = dbData
+            .OrderByDescending(s => s.TotalScore)
+            .ThenBy(s => s.Date)
+            .Select((s, i) => new ScoreRank
+            {
+                ScoreId = s.Id,
+                Rank = i + 1
+            }).ToList();
+        
         _scoreRepository.Setup(r => r.GetByBeatmapIdsAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(() => dbData.Select(s => new Score
             {
@@ -1035,8 +723,13 @@ public class DataProcessorTests
                 IsPerfectCombo = s.IsPerfectCombo,
                 Statistics = s.Statistics
             }).ToList());
+        
         _beatmapRepository.Setup(r => r.GetModeDataAsync(It.IsAny<IList<int>>(), CancellationToken.None))
             .ReturnsAsync(modeData);
+        
+        _scoreRankRepository.Setup(r => r.GetByScoreIDs(It.IsAny<IList<ulong>>(), CancellationToken.None))
+            .ReturnsAsync(ranksData);
+        
         _osuEntityToDtoService.Setup(e => e.ScoreEntityToDto(It.IsAny<APIScore>(), It.IsAny<ScoreSource>(), It.IsAny<Mode>()))
             .Returns((APIScore api, ScoreSource source, Mode mode) => new Score
             {

@@ -256,10 +256,11 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                 
                 // This is to prevent edge cases where there are somehow more than 100 scores per mode and combination,
                 // even though there were none before. We can't verify scores ranked above 100.
-                scoresToUpdate = groupScores.Where((s, i) => i + 1 <= 100).ToList();
+                groupScores = groupScores.Where((s, i) => i + 1 <= 100).ToList();
                 
                 scoreRepository.CreateBulk(groupScores);
                 createdCount += groupScores.Count;
+                scoresToUpdate.AddRange(groupScores);
             }
             else
             {
@@ -343,17 +344,15 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                         .Contains(b.Id))
                     .ToList();
                 
-                scoresToUpdate = newScores
+                var merged = newScores
                     .Concat(oldScores)
                     .OrderByDescending(s => s.TotalScore)
                     .ThenBy(s => s.Date)
                     .ToList();
-                
-                
 
                 // We remove any scores that land outside the top 100.
                 // That's done to save up on storage. It's going to get really bad on new maps in the long run
-                var scoresOutsideOfBuffer = scoresToUpdate.Where((s, i) => i + 1 > 100).ToList();
+                var scoresOutsideOfBuffer = merged.Where((s, i) => i + 1 > 100).ToList();
                 
                 if (scoresOutsideOfBuffer.Count > 0)
                 {
@@ -365,10 +364,12 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                     // This is pretty ugly and excessive, but you never know.
                     oldScores = oldScores.Where(s => !scoreIds.Contains(s.Id)).ToList();
                     newScores = newScores.Where(s => !scoreIds.Contains(s.Id)).ToList();
-                    scoresToUpdate = scoresToUpdate.Where(s => !scoreIds.Contains(s.Id)).ToList();
+                    merged = merged.Where(s => !scoreIds.Contains(s.Id)).ToList();
                     
                     deletedCount += oldScoresOutsideTop100.Count;
                 }
+                
+                scoresToUpdate.AddRange(merged);
 
                 if (newScores.Count > 0)
                 {

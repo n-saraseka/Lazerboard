@@ -343,15 +343,17 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                         .Contains(b.Id))
                     .ToList();
                 
-                var merged = newScores
+                scoresToUpdate = newScores
                     .Concat(oldScores)
                     .OrderByDescending(s => s.TotalScore)
                     .ThenBy(s => s.Date)
                     .ToList();
+                
+                
 
                 // We remove any scores that land outside the top 100.
                 // That's done to save up on storage. It's going to get really bad on new maps in the long run
-                var scoresOutsideOfBuffer = merged.Where((s, i) => i + 1 > 100).ToList();
+                var scoresOutsideOfBuffer = scoresToUpdate.Where((s, i) => i + 1 > 100).ToList();
                 
                 if (scoresOutsideOfBuffer.Count > 0)
                 {
@@ -363,7 +365,7 @@ public class DataProcessor(IBeatmapsetRepository beatmapsetRepository,
                     // This is pretty ugly and excessive, but you never know.
                     oldScores = oldScores.Where(s => !scoreIds.Contains(s.Id)).ToList();
                     newScores = newScores.Where(s => !scoreIds.Contains(s.Id)).ToList();
-                    scoresToUpdate = merged.Where(s => !scoreIds.Contains(s.Id)).ToList();
+                    scoresToUpdate = scoresToUpdate.Where(s => !scoreIds.Contains(s.Id)).ToList();
                     
                     deletedCount += oldScoresOutsideTop100.Count;
                 }
